@@ -4,8 +4,13 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
+  "dev:web": "pnpm --dir apps/web dev",
+  "dev:api": "pnpm --dir apps/api start:dev",
+  "dev:worker": "pnpm --filter @nexus/worker dev",
+  "infra:up": "docker compose up -d",
+  "infra:down": "docker compose down",
+  "infra:status": "docker compose ps"
+},
   "keywords": [],
   "author": "",
   "license": "ISC",
