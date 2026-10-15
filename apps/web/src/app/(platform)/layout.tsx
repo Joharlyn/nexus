@@ -1,4 +1,5 @@
-import { Sidebar } from "@/components/sidebar";
+import { AuthGuard } from '@/components/auth-guard';
+import { Sidebar } from '@/components/sidebar';
 
 export default function PlatformLayout({
   children,
@@ -6,12 +7,14 @@ export default function PlatformLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <div className="flex min-h-screen bg-black text-white">
-      <Sidebar />
+    <AuthGuard>
+      <div className="flex min-h-screen bg-black text-white">
+        <Sidebar />
 
-      <main className="flex-1 p-10">
-        {children}
-      </main>
-    </div>
+        <main className="flex-1 p-10">
+          {children}
+        </main>
+      </div>
+    </AuthGuard>
   );
 }
