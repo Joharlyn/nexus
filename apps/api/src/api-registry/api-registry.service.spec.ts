@@ -1,4 +1,4 @@
-import { Test } from '@nestjs/testing';
+import { NotFoundException } from '@nestjs/common';
 
 import { PrismaService } from '../prisma/prisma.service';
 import { ApiRegistryService } from './api-registry.service';
@@ -10,55 +10,51 @@ describe('ApiRegistryService', () => {
     workspaceMember: {
       findFirst: jest.fn(),
     },
+
     api: {
       create: jest.fn(),
       findMany: jest.fn(),
       findFirst: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
     },
   };
 
-  beforeEach(async () => {
+  beforeEach(() => {
     jest.clearAllMocks();
 
-    const module = await Test.createTestingModule({
-      providers: [
-        ApiRegistryService,
-        {
-          provide: PrismaService,
-          useValue: prismaMock,
-        },
-      ],
-    }).compile();
-
-    service = module.get<ApiRegistryService>(ApiRegistryService);
+    service = new ApiRegistryService(
+      prismaMock as unknown as PrismaService,
+    );
   });
 
   it('should create an API inside the authenticated user workspace', async () => {
     prismaMock.workspaceMember.findFirst.mockResolvedValue({
-      workspaceId: 'workspace-123',
+      workspaceId: 'workspace-1',
       role: 'OWNER',
     });
 
     prismaMock.api.create.mockResolvedValue({
-      id: 'api-123',
-      name: 'JSONPlaceholder',
-      baseUrl: 'https://jsonplaceholder.typicode.com',
-      description: 'Test API',
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      id: 'api-1',
+      name: 'DummyJSON',
+      baseUrl: 'https://dummyjson.com',
+      description: 'Testing API',
     });
 
-    await service.create('user-123', {
-      name: 'JSONPlaceholder',
-      baseUrl: 'https://jsonplaceholder.typicode.com',
-      description: 'Test API',
+    await service.create('user-1', {
+      name: 'DummyJSON',
+      baseUrl: 'https://dummyjson.com',
+      description: 'Testing API',
     });
 
     expect(prismaMock.api.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          workspaceId: 'workspace-123',
-          createdById: 'user-123',
+          name: 'DummyJSON',
+          baseUrl: 'https://dummyjson.com',
+          description: 'Testing API',
+          workspaceId: 'workspace-1',
+          createdById: 'user-1',
         }),
       }),
     );
@@ -66,20 +62,137 @@ describe('ApiRegistryService', () => {
 
   it('should return APIs only from the authenticated user workspace', async () => {
     prismaMock.workspaceMember.findFirst.mockResolvedValue({
-      workspaceId: 'workspace-123',
+      workspaceId: 'workspace-1',
       role: 'OWNER',
     });
 
     prismaMock.api.findMany.mockResolvedValue([]);
 
-    await service.findAll('user-123');
+    await service.findAll('user-1');
 
     expect(prismaMock.api.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          workspaceId: 'workspace-123',
+          workspaceId: 'workspace-1',
         },
       }),
     );
+  });
+
+  it('should update an API that belongs to the authenticated workspace', async () => {
+    prismaMock.workspaceMember.findFirst.mockResolvedValue({
+      workspaceId: 'workspace-1',
+      role: 'OWNER',
+    });
+
+    prismaMock.api.findFirst.mockResolvedValue({
+      id: 'api-1',
+    });
+
+    prismaMock.api.update.mockResolvedValue({
+      id: 'api-1',
+      name: 'Updated API',
+      baseUrl: 'https://example.com',
+      description: null,
+    });
+
+    const result = await service.update(
+      'user-1',
+      'api-1',
+      {
+        name: 'Updated API',
+      },
+    );
+
+    expect(prismaMock.api.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: 'api-1',
+          workspaceId: 'workspace-1',
+        },
+      }),
+    );
+
+    expect(prismaMock.api.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: 'api-1',
+        },
+        data: {
+          name: 'Updated API',
+        },
+      }),
+    );
+
+    expect(result.name).toBe('Updated API');
+  });
+
+  it('should reject updates for APIs outside the authenticated workspace', async () => {
+    prismaMock.workspaceMember.findFirst.mockResolvedValue({
+      workspaceId: 'workspace-1',
+      role: 'OWNER',
+    });
+
+    prismaMock.api.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.update(
+        'user-1',
+        'api-from-another-workspace',
+        {
+          name: 'Unauthorized update',
+        },
+      ),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    expect(prismaMock.api.update).not.toHaveBeenCalled();
+  });
+
+  it('should delete an API that belongs to the authenticated workspace', async () => {
+    prismaMock.workspaceMember.findFirst.mockResolvedValue({
+      workspaceId: 'workspace-1',
+      role: 'OWNER',
+    });
+
+    prismaMock.api.findFirst.mockResolvedValue({
+      id: 'api-1',
+    });
+
+    prismaMock.api.delete.mockResolvedValue({
+      id: 'api-1',
+    });
+
+    const result = await service.remove(
+      'user-1',
+      'api-1',
+    );
+
+    expect(prismaMock.api.delete).toHaveBeenCalledWith({
+      where: {
+        id: 'api-1',
+      },
+    });
+
+    expect(result).toEqual({
+      message: 'API deleted successfully.',
+    });
+  });
+
+  it('should reject deletion of APIs outside the authenticated workspace', async () => {
+    prismaMock.workspaceMember.findFirst.mockResolvedValue({
+      workspaceId: 'workspace-1',
+      role: 'OWNER',
+    });
+
+    prismaMock.api.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.remove(
+        'user-1',
+        'api-from-another-workspace',
+      ),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    expect(prismaMock.api.delete).not.toHaveBeenCalled();
   });
 });

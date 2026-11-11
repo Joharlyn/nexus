@@ -6,6 +6,7 @@ import {
 
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateApiDto } from './dto/create-api.dto';
+import { UpdateApiDto } from './dto/update-api.dto';
 
 @Injectable()
 export class ApiRegistryService {
@@ -78,6 +79,83 @@ export class ApiRegistryService {
     }
 
     return api;
+  }
+
+  async update(
+    userId: string,
+    apiId: string,
+    dto: UpdateApiDto,
+  ) {
+    const membership = await this.getMembership(userId);
+
+    const existingApi = await this.prisma.api.findFirst({
+      where: {
+        id: apiId,
+        workspaceId: membership.workspaceId,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!existingApi) {
+      throw new NotFoundException('API not found.');
+    }
+
+    return this.prisma.api.update({
+      where: {
+        id: apiId,
+      },
+      data: {
+        ...(dto.name !== undefined && {
+          name: dto.name.trim(),
+        }),
+
+        ...(dto.baseUrl !== undefined && {
+          baseUrl: dto.baseUrl.trim(),
+        }),
+
+        ...(dto.description !== undefined && {
+          description: dto.description.trim() || null,
+        }),
+      },
+      select: {
+        id: true,
+        name: true,
+        baseUrl: true,
+        description: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+  }
+
+  async remove(userId: string, apiId: string) {
+    const membership = await this.getMembership(userId);
+
+    const existingApi = await this.prisma.api.findFirst({
+      where: {
+        id: apiId,
+        workspaceId: membership.workspaceId,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!existingApi) {
+      throw new NotFoundException('API not found.');
+    }
+
+    await this.prisma.api.delete({
+      where: {
+        id: apiId,
+      },
+    });
+
+    return {
+      message: 'API deleted successfully.',
+    };
   }
 
   private async getMembership(userId: string) {

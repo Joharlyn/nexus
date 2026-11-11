@@ -1,0 +1,944 @@
+'use client';
+
+import Link from 'next/link';
+import {
+  FormEvent,
+  useEffect,
+  useState,
+} from 'react';
+import {
+  useParams,
+  useRouter,
+} from 'next/navigation';
+
+type Api = {
+  id: string;
+  name: string;
+  baseUrl: string;
+  description: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type HttpMethod =
+  | 'GET'
+  | 'POST'
+  | 'PUT'
+  | 'PATCH'
+  | 'DELETE';
+
+type ApiEndpoint = {
+  id: string;
+  name: string;
+  method: HttpMethod;
+  path: string;
+  description: string | null;
+  apiId: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+const httpMethods: HttpMethod[] = [
+  'GET',
+  'POST',
+  'PUT',
+  'PATCH',
+  'DELETE',
+];
+
+export default function ApiDetailsPage() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+
+  const apiId = params.id;
+
+  const [api, setApi] = useState<Api | null>(null);
+  const [endpoints, setEndpoints] = useState<ApiEndpoint[]>([]);
+
+  const [endpointName, setEndpointName] = useState('');
+  const [endpointMethod, setEndpointMethod] =
+    useState<HttpMethod>('GET');
+  const [endpointPath, setEndpointPath] = useState('');
+  const [endpointDescription, setEndpointDescription] =
+    useState('');
+
+  const [editingApi, setEditingApi] = useState(false);
+  const [apiName, setApiName] = useState('');
+  const [apiBaseUrl, setApiBaseUrl] = useState('');
+  const [apiDescription, setApiDescription] =
+    useState('');
+
+  const [editingEndpointId, setEditingEndpointId] =
+    useState<string | null>(null);
+  const [editEndpointName, setEditEndpointName] =
+    useState('');
+  const [editEndpointMethod, setEditEndpointMethod] =
+    useState<HttpMethod>('GET');
+  const [editEndpointPath, setEditEndpointPath] =
+    useState('');
+  const [
+    editEndpointDescription,
+    setEditEndpointDescription,
+  ] = useState('');
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] =
+    useState(false);
+  const [isSavingApi, setIsSavingApi] =
+    useState(false);
+  const [error, setError] = useState('');
+
+  function getToken() {
+    return localStorage.getItem('nexus_access_token');
+  }
+
+  function handleUnauthorized() {
+    localStorage.removeItem('nexus_access_token');
+    router.replace('/login');
+  }
+
+  useEffect(() => {
+    async function loadApiDetails() {
+      const token = getToken();
+
+      if (!token) {
+        router.replace('/login');
+        return;
+      }
+
+      try {
+        const [apiResponse, endpointsResponse] =
+          await Promise.all([
+            fetch(
+              `${process.env.NEXT_PUBLIC_API_URL}/apis/${apiId}`,
+              {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                },
+              },
+            ),
+
+            fetch(
+              `${process.env.NEXT_PUBLIC_API_URL}/apis/${apiId}/endpoints`,
+              {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                },
+              },
+            ),
+          ]);
+
+        if (
+          apiResponse.status === 401 ||
+          endpointsResponse.status === 401
+        ) {
+          handleUnauthorized();
+          return;
+        }
+
+        if (apiResponse.status === 404) {
+          router.replace('/apis');
+          return;
+        }
+
+        if (
+          !apiResponse.ok ||
+          !endpointsResponse.ok
+        ) {
+          throw new Error(
+            'Unable to load API information.',
+          );
+        }
+
+        const apiData: Api =
+          await apiResponse.json();
+
+        const endpointsData: ApiEndpoint[] =
+          await endpointsResponse.json();
+
+        setApi(apiData);
+        setEndpoints(endpointsData);
+
+        setApiName(apiData.name);
+        setApiBaseUrl(apiData.baseUrl);
+        setApiDescription(
+          apiData.description ?? '',
+        );
+      } catch {
+        setError(
+          'Unable to load API information.',
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    void loadApiDetails();
+  }, [apiId, router]);
+
+  async function handleCreateEndpoint(
+    event: FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
+
+    const token = getToken();
+
+    if (!token) {
+      router.replace('/login');
+      return;
+    }
+
+    setError('');
+    setIsSubmitting(true);
+
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/apis/${apiId}/endpoints`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            name: endpointName,
+            method: endpointMethod,
+            path: endpointPath,
+            description:
+              endpointDescription || undefined,
+          }),
+        },
+      );
+
+      if (response.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+
+      if (response.status === 409) {
+        setError(
+          'An endpoint with this method and path already exists.',
+        );
+        return;
+      }
+
+      if (!response.ok) {
+        setError(
+          'Unable to create endpoint. Check the provided information.',
+        );
+        return;
+      }
+
+      const createdEndpoint: ApiEndpoint =
+        await response.json();
+
+      setEndpoints((current) => [
+        ...current,
+        createdEndpoint,
+      ]);
+
+      setEndpointName('');
+      setEndpointMethod('GET');
+      setEndpointPath('');
+      setEndpointDescription('');
+    } catch {
+      setError('Unable to create endpoint.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleUpdateApi(
+    event: FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
+
+    const token = getToken();
+
+    if (!token) {
+      router.replace('/login');
+      return;
+    }
+
+    setError('');
+    setIsSavingApi(true);
+
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/apis/${apiId}`,
+        {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            name: apiName,
+            baseUrl: apiBaseUrl,
+            description: apiDescription,
+          }),
+        },
+      );
+
+      if (response.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+
+      if (!response.ok) {
+        setError(
+          'Unable to update API. Check the provided information.',
+        );
+        return;
+      }
+
+      const updatedApi: Api =
+        await response.json();
+
+      setApi(updatedApi);
+      setEditingApi(false);
+    } catch {
+      setError('Unable to update API.');
+    } finally {
+      setIsSavingApi(false);
+    }
+  }
+
+  async function handleDeleteApi() {
+    const confirmed = window.confirm(
+      `Delete "${api?.name}" and all of its endpoints? This action cannot be undone.`,
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    const token = getToken();
+
+    if (!token) {
+      router.replace('/login');
+      return;
+    }
+
+    setError('');
+
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/apis/${apiId}`,
+        {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      if (response.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+
+      if (!response.ok) {
+        setError('Unable to delete API.');
+        return;
+      }
+
+      router.replace('/apis');
+    } catch {
+      setError('Unable to delete API.');
+    }
+  }
+
+  function startEditingEndpoint(
+    endpoint: ApiEndpoint,
+  ) {
+    setEditingEndpointId(endpoint.id);
+    setEditEndpointName(endpoint.name);
+    setEditEndpointMethod(endpoint.method);
+    setEditEndpointPath(endpoint.path);
+    setEditEndpointDescription(
+      endpoint.description ?? '',
+    );
+    setError('');
+  }
+
+  function cancelEditingEndpoint() {
+    setEditingEndpointId(null);
+    setEditEndpointName('');
+    setEditEndpointMethod('GET');
+    setEditEndpointPath('');
+    setEditEndpointDescription('');
+  }
+
+  async function handleUpdateEndpoint(
+    endpointId: string,
+  ) {
+    const token = getToken();
+
+    if (!token) {
+      router.replace('/login');
+      return;
+    }
+
+    setError('');
+
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/apis/${apiId}/endpoints/${endpointId}`,
+        {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            name: editEndpointName,
+            method: editEndpointMethod,
+            path: editEndpointPath,
+            description:
+              editEndpointDescription,
+          }),
+        },
+      );
+
+      if (response.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+
+      if (response.status === 409) {
+        setError(
+          'An endpoint with this method and path already exists.',
+        );
+        return;
+      }
+
+      if (!response.ok) {
+        setError(
+          'Unable to update endpoint.',
+        );
+        return;
+      }
+
+      const updatedEndpoint: ApiEndpoint =
+        await response.json();
+
+      setEndpoints((current) =>
+        current.map((endpoint) =>
+          endpoint.id === updatedEndpoint.id
+            ? updatedEndpoint
+            : endpoint,
+        ),
+      );
+
+      cancelEditingEndpoint();
+    } catch {
+      setError('Unable to update endpoint.');
+    }
+  }
+
+  async function handleDeleteEndpoint(
+    endpoint: ApiEndpoint,
+  ) {
+    const confirmed = window.confirm(
+      `Delete endpoint "${endpoint.name}"?`,
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    const token = getToken();
+
+    if (!token) {
+      router.replace('/login');
+      return;
+    }
+
+    setError('');
+
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/apis/${apiId}/endpoints/${endpoint.id}`,
+        {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      if (response.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+
+      if (!response.ok) {
+        setError(
+          'Unable to delete endpoint.',
+        );
+        return;
+      }
+
+      setEndpoints((current) =>
+        current.filter(
+          (item) => item.id !== endpoint.id,
+        ),
+      );
+    } catch {
+      setError('Unable to delete endpoint.');
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <div className="text-sm text-zinc-500">
+        Loading API...
+      </div>
+    );
+  }
+
+  if (!api) {
+    return null;
+  }
+
+  return (
+    <div className="max-w-6xl">
+      <Link
+        href="/apis"
+        className="mb-8 inline-block text-sm text-zinc-500 transition hover:text-white"
+      >
+        ← Back to APIs
+      </Link>
+
+      <div className="mb-10">
+        <div className="mb-3 flex items-center justify-between gap-6">
+          <p className="text-sm font-medium uppercase tracking-[0.25em] text-zinc-500">
+            API Registry
+          </p>
+
+          <span className="rounded-full border border-zinc-700 px-3 py-1 text-xs text-zinc-400">
+            REST
+          </span>
+        </div>
+
+        {editingApi ? (
+          <form
+            onSubmit={handleUpdateApi}
+            className="max-w-2xl rounded-2xl border border-zinc-800 bg-zinc-950 p-6"
+          >
+            <h2 className="text-lg font-semibold">
+              Edit API
+            </h2>
+
+            <div className="mt-6 space-y-5">
+              <div>
+                <label className="mb-2 block text-sm text-zinc-300">
+                  Name
+                </label>
+
+                <input
+                  value={apiName}
+                  onChange={(event) =>
+                    setApiName(event.target.value)
+                  }
+                  required
+                  className="w-full rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none focus:border-zinc-600"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm text-zinc-300">
+                  Base URL
+                </label>
+
+                <input
+                  type="url"
+                  value={apiBaseUrl}
+                  onChange={(event) =>
+                    setApiBaseUrl(
+                      event.target.value,
+                    )
+                  }
+                  required
+                  className="w-full rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none focus:border-zinc-600"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm text-zinc-300">
+                  Description
+                </label>
+
+                <textarea
+                  value={apiDescription}
+                  onChange={(event) =>
+                    setApiDescription(
+                      event.target.value,
+                    )
+                  }
+                  rows={4}
+                  className="w-full resize-none rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none focus:border-zinc-600"
+                />
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  type="submit"
+                  disabled={isSavingApi}
+                  className="rounded-lg bg-white px-4 py-2.5 text-sm font-medium text-black transition hover:bg-zinc-200 disabled:opacity-60"
+                >
+                  {isSavingApi
+                    ? 'Saving...'
+                    : 'Save changes'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEditingApi(false)
+                  }
+                  className="rounded-lg border border-zinc-800 px-4 py-2.5 text-sm text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </form>
+        ) : (
+          <div className="flex items-start justify-between gap-8">
+            <div>
+              <h1 className="text-4xl font-semibold tracking-tight">
+                {api.name}
+              </h1>
+
+              <p className="mt-3 break-all text-zinc-400">
+                {api.baseUrl}
+              </p>
+
+              {api.description && (
+                <p className="mt-4 max-w-2xl text-sm leading-6 text-zinc-500">
+                  {api.description}
+                </p>
+              )}
+            </div>
+
+            <div className="flex shrink-0 gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setEditingApi(true)
+                }
+                className="rounded-lg border border-zinc-800 px-4 py-2 text-sm text-zinc-300 transition hover:bg-zinc-900 hover:text-white"
+              >
+                Edit API
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDeleteApi}
+                className="rounded-lg border border-red-950 px-4 py-2 text-sm text-red-400 transition hover:bg-red-950/30 hover:text-red-300"
+              >
+                Delete API
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {error && (
+        <div className="mb-6 rounded-lg border border-red-900/50 bg-red-950/30 px-4 py-3 text-sm text-red-300">
+          {error}
+        </div>
+      )}
+
+      <div className="grid gap-8 lg:grid-cols-[380px_1fr]">
+        <section className="h-fit rounded-2xl border border-zinc-800 bg-zinc-950 p-6">
+          <h2 className="text-lg font-semibold">
+            Add endpoint
+          </h2>
+
+          <p className="mt-2 text-sm leading-6 text-zinc-500">
+            Register an operation exposed by this REST API.
+          </p>
+
+          <form
+            onSubmit={handleCreateEndpoint}
+            className="mt-6 space-y-5"
+          >
+            <div>
+              <label className="mb-2 block text-sm text-zinc-300">
+                Name
+              </label>
+
+              <input
+                value={endpointName}
+                onChange={(event) =>
+                  setEndpointName(
+                    event.target.value,
+                  )
+                }
+                required
+                placeholder="Get Products"
+                className="w-full rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none placeholder:text-zinc-600 focus:border-zinc-600"
+              />
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm text-zinc-300">
+                HTTP Method
+              </label>
+
+              <select
+                value={endpointMethod}
+                onChange={(event) =>
+                  setEndpointMethod(
+                    event.target
+                      .value as HttpMethod,
+                  )
+                }
+                className="w-full rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none focus:border-zinc-600"
+              >
+                {httpMethods.map(
+                  (httpMethod) => (
+                    <option
+                      key={httpMethod}
+                      value={httpMethod}
+                    >
+                      {httpMethod}
+                    </option>
+                  ),
+                )}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm text-zinc-300">
+                Path
+              </label>
+
+              <input
+                value={endpointPath}
+                onChange={(event) =>
+                  setEndpointPath(
+                    event.target.value,
+                  )
+                }
+                required
+                placeholder="/products"
+                className="w-full rounded-lg border border-zinc-800 bg-black px-4 py-3 font-mono text-sm outline-none placeholder:text-zinc-600 focus:border-zinc-600"
+              />
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm text-zinc-300">
+                Description
+              </label>
+
+              <textarea
+                value={endpointDescription}
+                onChange={(event) =>
+                  setEndpointDescription(
+                    event.target.value,
+                  )
+                }
+                rows={4}
+                placeholder="Optional description"
+                className="w-full resize-none rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none placeholder:text-zinc-600 focus:border-zinc-600"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full rounded-lg bg-white px-4 py-3 text-sm font-medium text-black transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isSubmitting
+                ? 'Adding endpoint...'
+                : 'Add endpoint'}
+            </button>
+          </form>
+        </section>
+
+        <section>
+          <div className="mb-4">
+            <h2 className="text-lg font-semibold">
+              Endpoints
+            </h2>
+
+            <p className="mt-1 text-sm text-zinc-500">
+              {endpoints.length}{' '}
+              {endpoints.length === 1
+                ? 'endpoint'
+                : 'endpoints'}{' '}
+              registered
+            </p>
+          </div>
+
+          {endpoints.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-zinc-800 p-10 text-center">
+              <p className="text-sm text-zinc-400">
+                No endpoints registered yet.
+              </p>
+
+              <p className="mt-2 text-xs text-zinc-600">
+                Add the first operation exposed by this API.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {endpoints.map((endpoint) => {
+                const isEditing =
+                  editingEndpointId === endpoint.id;
+
+                return (
+                  <article
+                    key={endpoint.id}
+                    className="rounded-2xl border border-zinc-800 bg-zinc-950 p-6"
+                  >
+                    {isEditing ? (
+                      <div className="space-y-4">
+                        <input
+                          value={editEndpointName}
+                          onChange={(event) =>
+                            setEditEndpointName(
+                              event.target.value,
+                            )
+                          }
+                          className="w-full rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none focus:border-zinc-600"
+                        />
+
+                        <div className="grid gap-4 md:grid-cols-[140px_1fr]">
+                          <select
+                            value={
+                              editEndpointMethod
+                            }
+                            onChange={(event) =>
+                              setEditEndpointMethod(
+                                event.target
+                                  .value as HttpMethod,
+                              )
+                            }
+                            className="rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none focus:border-zinc-600"
+                          >
+                            {httpMethods.map(
+                              (httpMethod) => (
+                                <option
+                                  key={httpMethod}
+                                  value={httpMethod}
+                                >
+                                  {httpMethod}
+                                </option>
+                              ),
+                            )}
+                          </select>
+
+                          <input
+                            value={editEndpointPath}
+                            onChange={(event) =>
+                              setEditEndpointPath(
+                                event.target.value,
+                              )
+                            }
+                            className="rounded-lg border border-zinc-800 bg-black px-4 py-3 font-mono text-sm outline-none focus:border-zinc-600"
+                          />
+                        </div>
+
+                        <textarea
+                          value={
+                            editEndpointDescription
+                          }
+                          onChange={(event) =>
+                            setEditEndpointDescription(
+                              event.target.value,
+                            )
+                          }
+                          rows={3}
+                          className="w-full resize-none rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none focus:border-zinc-600"
+                        />
+
+                        <div className="flex gap-3">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleUpdateEndpoint(
+                                endpoint.id,
+                              )
+                            }
+                            className="rounded-lg bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-zinc-200"
+                          >
+                            Save
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={
+                              cancelEditingEndpoint
+                            }
+                            className="rounded-lg border border-zinc-800 px-4 py-2 text-sm text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-start gap-4">
+                        <span className="min-w-16 rounded-md border border-zinc-700 px-2.5 py-1 text-center font-mono text-xs text-zinc-300">
+                          {endpoint.method}
+                        </span>
+
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-semibold">
+                            {endpoint.name}
+                          </h3>
+
+                          <p className="mt-2 break-all font-mono text-sm text-zinc-400">
+                            {endpoint.path}
+                          </p>
+
+                          {endpoint.description && (
+                            <p className="mt-4 text-sm leading-6 text-zinc-500">
+                              {
+                                endpoint.description
+                              }
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="flex shrink-0 gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              startEditingEndpoint(
+                                endpoint,
+                              )
+                            }
+                            className="rounded-lg border border-zinc-800 px-3 py-2 text-xs text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
+                          >
+                            Edit
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleDeleteEndpoint(
+                                endpoint,
+                              )
+                            }
+                            className="rounded-lg border border-red-950 px-3 py-2 text-xs text-red-400 transition hover:bg-red-950/30"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

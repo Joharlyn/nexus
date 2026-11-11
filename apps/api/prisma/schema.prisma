@@ -13,6 +13,14 @@ enum WorkspaceRole {
   MEMBER
 }
 
+enum HttpMethod {
+  GET
+  POST
+  PUT
+  PATCH
+  DELETE
+}
+
 model User {
   id           String @id @default(cuid())
   name         String
@@ -50,6 +58,8 @@ model WorkspaceMember {
   createdAt DateTime @default(now())
 
   @@unique([userId, workspaceId])
+  @@index([userId])
+  @@index([workspaceId])
 }
 
 model Api {
@@ -64,9 +74,29 @@ model Api {
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   createdBy User      @relation("ApiCreatedBy", fields: [createdById], references: [id])
 
+  endpoints ApiEndpoint[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([workspaceId])
   @@index([createdById])
+}
+
+model ApiEndpoint {
+  id          String     @id @default(cuid())
+  name        String
+  method      HttpMethod
+  path        String
+  description String?
+
+  apiId String
+
+  api Api @relation(fields: [apiId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([apiId, method, path])
+  @@index([apiId])
 }

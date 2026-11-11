@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -43,6 +44,12 @@ export default function ApisPage() {
           },
         );
 
+        if (response.status === 401) {
+          localStorage.removeItem('nexus_access_token');
+          router.replace('/login');
+          return;
+        }
+
         if (!response.ok) {
           throw new Error('Unable to load APIs');
         }
@@ -60,7 +67,9 @@ export default function ApisPage() {
     void loadApis();
   }, [router]);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(
+    event: FormEvent<HTMLFormElement>,
+  ) {
     event.preventDefault();
 
     const token = localStorage.getItem('nexus_access_token');
@@ -90,6 +99,12 @@ export default function ApisPage() {
         },
       );
 
+      if (response.status === 401) {
+        localStorage.removeItem('nexus_access_token');
+        router.replace('/login');
+        return;
+      }
+
       if (!response.ok) {
         throw new Error('Unable to register API');
       }
@@ -105,7 +120,9 @@ export default function ApisPage() {
       setBaseUrl('');
       setDescription('');
     } catch {
-      setError('Unable to register API. Check the provided information.');
+      setError(
+        'Unable to register API. Check the provided information.',
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -123,18 +140,20 @@ export default function ApisPage() {
         </h1>
 
         <p className="mt-3 text-zinc-400">
-          Register and manage external REST APIs available to your workspace.
+          Register and manage external REST APIs available to
+          your workspace.
         </p>
       </div>
 
       <div className="grid gap-8 lg:grid-cols-[380px_1fr]">
-        <section className="rounded-2xl border border-zinc-800 bg-zinc-950 p-6">
+        <section className="h-fit rounded-2xl border border-zinc-800 bg-zinc-950 p-6">
           <h2 className="text-lg font-semibold">
             Register API
           </h2>
 
           <p className="mt-2 text-sm leading-6 text-zinc-500">
-            Add a REST API that can later be used inside Nexus workflows.
+            Add a REST API that can later be used inside Nexus
+            workflows.
           </p>
 
           <form
@@ -152,7 +171,9 @@ export default function ApisPage() {
               <input
                 id="name"
                 value={name}
-                onChange={(event) => setName(event.target.value)}
+                onChange={(event) =>
+                  setName(event.target.value)
+                }
                 required
                 placeholder="JSONPlaceholder"
                 className="w-full rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none placeholder:text-zinc-600 focus:border-zinc-600"
@@ -171,7 +192,9 @@ export default function ApisPage() {
                 id="baseUrl"
                 type="url"
                 value={baseUrl}
-                onChange={(event) => setBaseUrl(event.target.value)}
+                onChange={(event) =>
+                  setBaseUrl(event.target.value)
+                }
                 required
                 placeholder="https://api.example.com"
                 className="w-full rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none placeholder:text-zinc-600 focus:border-zinc-600"
@@ -189,7 +212,9 @@ export default function ApisPage() {
               <textarea
                 id="description"
                 value={description}
-                onChange={(event) => setDescription(event.target.value)}
+                onChange={(event) =>
+                  setDescription(event.target.value)
+                }
                 rows={4}
                 placeholder="Optional description"
                 className="w-full resize-none rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none placeholder:text-zinc-600 focus:border-zinc-600"
@@ -201,7 +226,9 @@ export default function ApisPage() {
               disabled={isSubmitting}
               className="w-full rounded-lg bg-white px-4 py-3 text-sm font-medium text-black transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isSubmitting ? 'Registering...' : 'Register API'}
+              {isSubmitting
+                ? 'Registering...'
+                : 'Register API'}
             </button>
           </form>
         </section>
@@ -214,7 +241,9 @@ export default function ApisPage() {
               </h2>
 
               <p className="mt-1 text-sm text-zinc-500">
-                {apis.length} API{apis.length === 1 ? '' : 's'} in this workspace
+                {apis.length}{' '}
+                {apis.length === 1 ? 'API' : 'APIs'} in this
+                workspace
               </p>
             </div>
           </div>
@@ -242,36 +271,45 @@ export default function ApisPage() {
           ) : (
             <div className="space-y-4">
               {apis.map((api) => (
-                <article
+                <Link
                   key={api.id}
-                  className="rounded-2xl border border-zinc-800 bg-zinc-950 p-6"
+                  href={`/apis/${api.id}`}
+                  className="block"
                 >
-                  <div className="flex items-start justify-between gap-6">
-                    <div>
-                      <h3 className="text-lg font-semibold">
-                        {api.name}
-                      </h3>
+                  <article className="rounded-2xl border border-zinc-800 bg-zinc-950 p-6 transition hover:border-zinc-700 hover:bg-zinc-900/70">
+                    <div className="flex items-start justify-between gap-6">
+                      <div className="min-w-0">
+                        <h3 className="text-lg font-semibold">
+                          {api.name}
+                        </h3>
 
-                      <p className="mt-2 break-all text-sm text-zinc-400">
-                        {api.baseUrl}
-                      </p>
+                        <p className="mt-2 break-all text-sm text-zinc-400">
+                          {api.baseUrl}
+                        </p>
+                      </div>
+
+                      <span className="shrink-0 rounded-full border border-zinc-700 px-3 py-1 text-xs text-zinc-400">
+                        REST
+                      </span>
                     </div>
 
-                    <span className="rounded-full border border-zinc-700 px-3 py-1 text-xs text-zinc-400">
-                      REST
-                    </span>
-                  </div>
+                    {api.description && (
+                      <p className="mt-5 text-sm leading-6 text-zinc-500">
+                        {api.description}
+                      </p>
+                    )}
 
-                  {api.description && (
-                    <p className="mt-5 text-sm leading-6 text-zinc-500">
-                      {api.description}
-                    </p>
-                  )}
+                    <div className="mt-5 flex items-center justify-between gap-4">
+                      <p className="truncate text-xs text-zinc-700">
+                        ID: {api.id}
+                      </p>
 
-                  <p className="mt-5 text-xs text-zinc-700">
-                    ID: {api.id}
-                  </p>
-                </article>
+                      <span className="shrink-0 text-xs text-zinc-500">
+                        Open API →
+                      </span>
+                    </div>
+                  </article>
+                </Link>
               ))}
             </div>
           )}
