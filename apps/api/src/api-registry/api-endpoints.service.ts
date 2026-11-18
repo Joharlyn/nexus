@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '../generated/prisma/client';
+import { Prisma } from '@nexus/database';
 
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateApiEndpointDto } from './dto/create-api-endpoint.dto';

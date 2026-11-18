@@ -7,7 +7,7 @@ import {
   Matches,
 } from 'class-validator';
 
-import { HttpMethod } from '../../generated/prisma/client';
+import { HttpMethod } from '@nexus/database';
 
 export class UpdateApiEndpointDto {
   @IsOptional()

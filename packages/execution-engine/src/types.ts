@@ -1,0 +1,92 @@
+export type JsonPrimitive =
+  | string
+  | number
+  | boolean
+  | null;
+
+export type JsonValue =
+  | JsonPrimitive
+  | JsonObject
+  | JsonValue[];
+
+export type JsonObject = {
+  [key: string]: JsonValue;
+};
+
+export type ExecutableStep = {
+  id: string;
+  nodeId: string;
+  nodeType: string;
+  nodeLabel: string | null;
+  sequence: number;
+  method: string | null;
+  url: string | null;
+};
+
+export type StoredExecution = {
+  id: string;
+  status: string;
+  definition: JsonValue;
+  steps: ExecutableStep[];
+};
+
+export type StepSuccessUpdate = {
+  output: JsonValue;
+  statusCode: number | null;
+  finishedAt: Date;
+  durationMs: number;
+};
+
+export type StepFailureUpdate = {
+  statusCode: number | null;
+  output?: JsonValue;
+  error: string;
+  finishedAt: Date;
+  durationMs: number;
+};
+
+export interface ExecutionStore {
+  findExecution(
+    executionId: string,
+  ): Promise<StoredExecution | null>;
+
+  markExecutionRunning(
+    executionId: string,
+    startedAt: Date,
+  ): Promise<void>;
+
+  markStepRunning(
+    stepId: string,
+    startedAt: Date,
+    input: JsonObject,
+  ): Promise<void>;
+
+  markStepSucceeded(
+    stepId: string,
+    update: StepSuccessUpdate,
+  ): Promise<void>;
+
+  markStepFailed(
+    stepId: string,
+    update: StepFailureUpdate,
+  ): Promise<void>;
+
+  markPendingStepsSkipped(
+    executionId: string,
+    finishedAt: Date,
+  ): Promise<void>;
+
+  markExecutionCompleted(
+    executionId: string,
+    output: JsonObject,
+    finishedAt: Date,
+    durationMs: number,
+  ): Promise<void>;
+
+  markExecutionFailed(
+    executionId: string,
+    error: string,
+    finishedAt: Date,
+    durationMs: number,
+  ): Promise<void>;
+}

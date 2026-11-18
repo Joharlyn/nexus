@@ -1,6 +1,6 @@
 generator client {
   provider     = "prisma-client"
-  output       = "../src/generated/prisma"
+  output       = "../../../packages/database/src/generated/prisma"
   moduleFormat = "cjs"
 }
 
@@ -21,6 +21,26 @@ enum HttpMethod {
   DELETE
 }
 
+enum WorkflowVersionStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum ExecutionStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum ExecutionStepStatus {
+  PENDING
+  RUNNING
+  SUCCESS
+  FAILED
+  SKIPPED
+}
+
 model User {
   id           String @id @default(cuid())
   name         String
@@ -28,7 +48,14 @@ model User {
   passwordHash String
 
   memberships WorkspaceMember[]
-  createdApis Api[]             @relation("ApiCreatedBy")
+
+  createdApis Api[] @relation("ApiCreatedBy")
+
+  createdWorkflows Workflow[] @relation("WorkflowCreatedBy")
+
+  createdWorkflowVersions WorkflowVersion[] @relation("WorkflowVersionCreatedBy")
+
+  triggeredExecutions WorkflowExecution[] @relation("ExecutionTriggeredBy")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -40,7 +67,12 @@ model Workspace {
   slug String @unique
 
   memberships WorkspaceMember[]
-  apis        Api[]
+
+  apis Api[]
+
+  workflows Workflow[]
+
+  executions WorkflowExecution[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -99,4 +131,125 @@ model ApiEndpoint {
 
   @@unique([apiId, method, path])
   @@index([apiId])
+}
+
+model Workflow {
+  id          String  @id @default(cuid())
+  name        String
+  description String?
+
+  workspaceId String
+  createdById String
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User      @relation("WorkflowCreatedBy", fields: [createdById], references: [id])
+
+  versions WorkflowVersion[]
+
+  executions WorkflowExecution[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([workspaceId])
+  @@index([createdById])
+}
+
+model WorkflowVersion {
+  id String @id @default(cuid())
+
+  workflowId  String
+  createdById String
+
+  version       Int
+  status        WorkflowVersionStatus @default(DRAFT)
+  schemaVersion Int                   @default(1)
+  definition    Json
+
+  publishedAt DateTime?
+
+  workflow  Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  createdBy User     @relation("WorkflowVersionCreatedBy", fields: [createdById], references: [id])
+
+  executions WorkflowExecution[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([workflowId, version])
+  @@index([workflowId])
+  @@index([createdById])
+  @@index([workflowId, status])
+}
+
+model WorkflowExecution {
+  id String @id @default(cuid())
+
+  workflowId        String?
+  workflowVersionId String?
+  workspaceId       String
+  triggeredById     String?
+
+  status ExecutionStatus @default(PENDING)
+
+  definition Json
+
+  input  Json?
+  output Json?
+  error  String?
+
+  startedAt  DateTime?
+  finishedAt DateTime?
+  durationMs Int?
+
+  workflow        Workflow?        @relation(fields: [workflowId], references: [id], onDelete: SetNull)
+  workflowVersion WorkflowVersion? @relation(fields: [workflowVersionId], references: [id], onDelete: SetNull)
+  workspace       Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  triggeredBy     User?            @relation("ExecutionTriggeredBy", fields: [triggeredById], references: [id], onDelete: SetNull)
+
+  steps WorkflowExecutionStep[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([workflowId])
+  @@index([workflowVersionId])
+  @@index([workspaceId])
+  @@index([triggeredById])
+  @@index([workspaceId, status])
+  @@index([createdAt])
+}
+
+model WorkflowExecutionStep {
+  id          String @id @default(cuid())
+  executionId String
+
+  nodeId    String
+  nodeType  String
+  nodeLabel String?
+  sequence  Int
+
+  status ExecutionStepStatus @default(PENDING)
+
+  method     String?
+  url        String?
+  statusCode Int?
+
+  input  Json?
+  output Json?
+  error  String?
+
+  startedAt  DateTime?
+  finishedAt DateTime?
+  durationMs Int?
+
+  execution WorkflowExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([executionId, nodeId])
+  @@index([executionId])
+  @@index([executionId, sequence])
+  @@index([status])
 }
