@@ -4,10 +4,12 @@ import type {
   JsonObject,
   JsonValue,
 } from './types';
+import { buildHttpRequestOptions } from './http-request-options';
 
 type SnapshotNode = {
   id: string;
   type: string;
+  requestConfig?: JsonValue;
 };
 
 type SnapshotEdge = {
@@ -58,9 +60,6 @@ export class StepExecutionError
 }
 
 export class ExecutionEngine {
-  private readonly requestTimeoutMs =
-    15_000;
-
   constructor(
     private readonly store:
       ExecutionStore,
@@ -298,9 +297,7 @@ export class ExecutionEngine {
         };
 
       case 'httpRequest':
-        return this.executeHttpRequest(
-          step,
-        );
+        return this.executeHttpRequest(step, node.requestConfig);
 
       case 'end':
         return {
@@ -322,6 +319,7 @@ export class ExecutionEngine {
 
   private async executeHttpRequest(
     step: ExecutableStep,
+    requestConfig: unknown,
   ): Promise<StepResult> {
     if (!step.method) {
       throw new StepExecutionError(
@@ -335,24 +333,7 @@ export class ExecutionEngine {
       );
     }
 
-    const supportedMethods =
-      new Set([
-        'GET',
-        'POST',
-        'PUT',
-        'PATCH',
-        'DELETE',
-      ]);
-
-    if (
-      !supportedMethods.has(
-        step.method,
-      )
-    ) {
-      throw new StepExecutionError(
-        `Unsupported HTTP method: ${step.method}.`,
-      );
-    }
+    const options = buildHttpRequestOptions(step.method, requestConfig);
 
     const controller =
       new AbortController();
@@ -362,7 +343,7 @@ export class ExecutionEngine {
         () => {
           controller.abort();
         },
-        this.requestTimeoutMs,
+        options.timeoutMs,
       );
 
     try {
@@ -376,17 +357,14 @@ export class ExecutionEngine {
             signal:
               controller.signal,
 
-            headers: {
-              Accept:
-                'application/json, text/plain;q=0.9, */*;q=0.8',
-            },
+            headers: options.headers,
+            body: options.body,
+            redirect: 'error',
           },
         );
 
       const body =
-        await this.readResponseBody(
-          response,
-        );
+        await this.readResponseBody(response, controller.signal);
 
       const headers:
         JsonObject =
@@ -442,14 +420,9 @@ export class ExecutionEngine {
         throw caughtError;
       }
 
-      if (
-        caughtError instanceof
-          Error &&
-        caughtError.name ===
-          'AbortError'
-      ) {
+      if (controller.signal.aborted) {
         throw new StepExecutionError(
-          `HTTP request timed out after ${this.requestTimeoutMs} ms.`,
+          `HTTP request timed out after ${options.timeoutMs} ms.`,
         );
       }
 
@@ -468,6 +441,7 @@ export class ExecutionEngine {
 
   private async readResponseBody(
     response: Response,
+    signal: AbortSignal,
   ): Promise<JsonValue> {
     const contentType =
       response.headers.get(
@@ -475,9 +449,8 @@ export class ExecutionEngine {
       ) ?? '';
 
     if (
-      contentType.includes(
-        'application/json',
-      )
+      contentType.toLowerCase().split(';')[0].trim() === 'application/json' ||
+      contentType.toLowerCase().split(';')[0].trim().endsWith('+json')
     ) {
       try {
         const value:
@@ -487,7 +460,8 @@ export class ExecutionEngine {
         return this.normalizeJsonValue(
           value,
         );
-      } catch {
+      } catch (error) {
+        if (signal.aborted || !(error instanceof SyntaxError)) throw error;
         return null;
       }
     }
@@ -664,9 +638,11 @@ export class ExecutionEngine {
             id:
               node.id,
 
-            type:
-              node.type,
-          };
+            type: node.type,
+          requestConfig: this.isRecord(node.data ?? null)
+            ? (node.data as JsonObject).requestConfig
+            : undefined,
+        };
         },
       );
 

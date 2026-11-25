@@ -1,0 +1,25 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { buildHttpRequestUrl: build, getHttpPathParameterNames: names } = require('../dist/http-request-url.js');
+const { HttpRequestConfigError } = require('../dist/http-request-config.js');
+const base = 'https://dummyjson.com';
+const row = (key, value, enabled = true) => ({ key, value, enabled });
+const rejects = (baseUrl, path, config) => assert.throws(() => build(baseUrl, path, config), HttpRequestConfigError);
+
+test('legacy static endpoints retain their URL', () => assert.equal(build(base, '/products'), `${base}/products`));
+test('resolves colon parameters', () => assert.equal(build(base, '/products/:id', {pathParameters:{id:'15'}}), `${base}/products/15`));
+test('resolves brace parameters and repeated names', () => assert.equal(build(base, '/{id}/items/:id', {pathParameters:{id:'15'}}), `${base}/15/items/15`));
+test('discovers unique required path parameters in route order', () => assert.deepEqual(names('/users/:user_id/items/{item-id}/:user_id?fixed=1'), ['user_id','item-id']));
+test('rejects missing, blank, dot and control path values', () => { for (const id of ['', '  ', '.', '..', '\n']) rejects(base, '/products/:id', {pathParameters:{id}}); rejects(base, '/products/:id'); });
+test('encodes reserved characters as one path segment', () => assert.equal(build(base, '/products/:id', {pathParameters:{id:'a/b ?#%é'}}), `${base}/products/a%2Fb%20%3F%23%25%C3%A9`));
+test('preserves a base pathname and port', () => assert.equal(build('https://example.com:8443/api/v1/', '/products'), 'https://example.com:8443/api/v1/products'));
+test('supports root endpoint', () => assert.equal(build('https://example.com/api', '/'), 'https://example.com/api/'));
+test('appends query parameters with correct encoding', () => assert.equal(build(base, '/products', {queryParameters:[row('select','title,price'),row('q','a b&c')]}), `${base}/products?select=title%2Cprice&q=a+b%26c`));
+test('preserves existing query and repeated keys', () => { const url = new URL(build(base, '/products?tag=old&limit=2', {queryParameters:[row('tag','a'),row('tag','b')]})); assert.deepEqual(url.searchParams.getAll('tag'), ['old','a','b']); assert.equal(url.searchParams.get('limit'),'2'); });
+test('ignores disabled query rows and preserves empty enabled values', () => assert.equal(build(base, '/products', {queryParameters:[row('limit','2',false),row('q','')]}), `${base}/products?q=`));
+test('does not interpret placeholders in existing query strings', () => assert.equal(build(base,'/products?q=:id'), `${base}/products?q=:id`));
+test('rejects invalid base URLs, protocols, embedded credentials and queries', () => { for (const b of ['ftp://example.com','example.com','https://','https://u:p@example.com','https://example.com?x=1','https://example.com#x','https://example.com\\x',' https://example.com']) rejects(b,'/products'); });
+test('rejects absolute, network-path, fragment and malformed placeholder routes', () => { for (const p of ['https://evil.test/x','//evil.test/x','products','/x#frag','/x\\evil','/x/{bad','/x/:','/x/file-{id}']) rejects(base,p); });
+test('rejects raw and encoded dot segments in registered paths', () => { for (const p of ['/../x','/./x','/%2e%2E/x','/.%2e/x']) rejects(base,p); rejects('https://example.com/a/../b','/x'); });
+test('rejects invalid Unicode path values and invalid request configuration', () => { rejects(base,'/:id',{pathParameters:{id:'\ud800'}}); rejects(base,'/x',{timeoutMs:0}); });
+test('does not change origin when a parameter resembles an absolute URL', () => { const url = new URL(build(base,'/:id',{pathParameters:{id:'https://evil.test/x'}})); assert.equal(url.origin,base); assert.equal(url.pathname,'/https%3A%2F%2Fevil.test%2Fx'); });

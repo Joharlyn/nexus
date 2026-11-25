@@ -1,11 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import {
-  useEffect,
-  useState,
-} from 'react';
-import { useRouter } from 'next/navigation';
+import { useExecutionPolling } from '../../../components/execution/use-execution-polling';
 
 type ExecutionStatus =
   | 'PENDING'
@@ -116,81 +112,17 @@ function getStatusStyles(
   }
 }
 
+function getNextDelay(executions: Execution[]): number {
+  return executions.some((execution) => execution.status === 'PENDING' || execution.status === 'RUNNING') ? 3000 : 10000;
+}
+
 export default function ExecutionsPage() {
-  const router = useRouter();
-
-  const [
-    executions,
-    setExecutions,
-  ] = useState<Execution[]>([]);
-
-  const [
-    isLoading,
-    setIsLoading,
-  ] = useState(true);
-
-  const [
-    error,
-    setError,
-  ] = useState('');
-
-  useEffect(() => {
-    async function loadExecutions() {
-      const token =
-        localStorage.getItem(
-          'nexus_access_token',
-        );
-
-      if (!token) {
-        router.replace('/login');
-        return;
-      }
-
-      try {
-        const response =
-          await fetch(
-            `${process.env.NEXT_PUBLIC_API_URL}/executions`,
-            {
-              headers: {
-                Authorization:
-                  `Bearer ${token}`,
-              },
-            },
-          );
-
-        if (
-          response.status === 401
-        ) {
-          localStorage.removeItem(
-            'nexus_access_token',
-          );
-
-          router.replace('/login');
-          return;
-        }
-
-        if (!response.ok) {
-          throw new Error(
-            'Unable to load executions.',
-          );
-        }
-
-        const data:
-          Execution[] =
-          await response.json();
-
-        setExecutions(data);
-      } catch {
-        setError(
-          'Unable to load execution history.',
-        );
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
-    void loadExecutions();
-  }, [router]);
+  const { data, isLoading, error, refreshError } = useExecutionPolling<Execution[]>({
+    endpoint: '/executions',
+    getNextDelay,
+    errorMessage: 'Unable to load execution history.',
+  });
+  const executions = data ?? [];
 
   const completedCount =
     executions.filter(
@@ -217,6 +149,12 @@ export default function ExecutionsPage() {
 
   return (
     <div className="max-w-6xl">
+      {refreshError && (
+        <div role="status" className="mb-4 rounded-xl border border-amber-900/50 bg-amber-950/20 px-4 py-3 text-sm text-amber-300">{refreshError}</div>
+      )}
+      {!isLoading && !error && !refreshError && (
+        <p className="mb-3 text-xs text-emerald-400">Live updates enabled</p>
+      )}
       <div className="mb-10">
         <p className="mb-2 text-sm font-medium uppercase tracking-[0.25em] text-zinc-500">
           Observability
@@ -285,7 +223,7 @@ export default function ExecutionsPage() {
           <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-6 text-sm text-zinc-500">
             Loading executions...
           </div>
-        ) : executions.length === 0 ? (
+        ) : error && executions.length === 0 ? null : executions.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-950/50 px-6 py-16 text-center">
             <p className="text-sm font-medium text-zinc-300">
               No executions yet

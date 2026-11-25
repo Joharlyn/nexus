@@ -9,6 +9,7 @@ import {
 import {
   Prisma,
 } from '@nexus/database';
+import { buildHttpRequestUrl, buildHttpRequestOptions, HttpRequestConfigError } from '@nexus/execution-engine';
 
 import { PrismaService } from '../prisma/prisma.service';
 import { validateWorkflowGraph } from '../workflow/workflow-graph-validator';
@@ -886,11 +887,7 @@ export class ExecutionService {
       method,
 
       url:
-        this.buildUrl(
-          baseUrl,
-          path,
-          node.id,
-        ),
+        this.buildUrl(baseUrl, path, node.id, method, node.data.requestConfig),
     };
   }
 
@@ -898,31 +895,20 @@ export class ExecutionService {
     baseUrl: string,
     path: string,
     nodeId: string,
-  ) {
-    const normalizedBase =
-      baseUrl.replace(
-        /\/+$/,
-        '',
-      );
-
-    const normalizedPath =
-      path.replace(
-        /^\/+/,
-        '',
-      );
-
-    const url =
-      `${normalizedBase}/${normalizedPath}`;
-
+    method: string,
+    requestConfig: unknown,
+  ): string {
     try {
-      new URL(url);
-    } catch {
-      throw new BadRequestException(
-        `HTTP Request node ${nodeId} produced an invalid URL.`,
-      );
+      buildHttpRequestOptions(method, requestConfig);
+      return buildHttpRequestUrl(baseUrl, path, requestConfig);
+    } catch (error) {
+      if (error instanceof HttpRequestConfigError) {
+        throw new BadRequestException(
+          `HTTP Request node ${nodeId}: ${error.message}`,
+        );
+      }
+      throw error;
     }
-
-    return url;
   }
 
   private readRequiredString(

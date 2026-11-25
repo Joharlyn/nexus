@@ -289,6 +289,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@nexus/execution-engine':
+        specifier: workspace:*
+        version: link:../../packages/execution-engine
       '@xyflow/react':
         specifier: ^13.0.2
         version: 13.0.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)

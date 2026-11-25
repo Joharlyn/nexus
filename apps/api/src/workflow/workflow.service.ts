@@ -7,6 +7,13 @@ import {
 } from '@nestjs/common';
 
 import { Prisma } from '@nexus/database';
+import {
+  HttpRequestConfigError,
+  normalizeHttpRequestConfig,
+  buildHttpRequestUrl,
+  buildHttpRequestOptions,
+  type HttpRequestConfig,
+} from '@nexus/execution-engine';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateWorkflowDto } from './dto/create-workflow.dto';
 import { UpdateWorkflowDefinitionDto } from './dto/update-workflow-definition.dto';
@@ -52,6 +59,7 @@ type NormalizedHttpRequestNode = {
     method?: string;
     path?: string;
     baseUrl?: string;
+    requestConfig?: HttpRequestConfig;
   };
 };
 
@@ -250,10 +258,9 @@ export class WorkflowService {
         dto,
       );
 
-    return validateWorkflowGraph(
-      definition.nodes,
-      definition.edges,
-    );
+    const validation = validateWorkflowGraph(definition.nodes, definition.edges);
+    if (validation.valid) this.validateExecutableHttpNodes(definition.nodes);
+    return validation;
   }
 
   async updateDefinition(
@@ -597,6 +604,9 @@ export class WorkflowService {
           method: endpoint.method,
           path: endpoint.path,
           baseUrl: endpoint.api.baseUrl,
+          ...(node.data.requestConfig !== undefined && {
+            requestConfig: node.data.requestConfig,
+          }),
         },
       };
     });
@@ -729,8 +739,48 @@ export class WorkflowService {
       data: {
         apiId: apiId.trim(),
         endpointId: endpointId.trim(),
+        ...(data.requestConfig !== undefined && {
+          requestConfig: this.normalizeNodeRequestConfig(id.trim(), data.requestConfig),
+        }),
       },
     };
+  }
+
+  private validateExecutableHttpNodes(nodes: NormalizedWorkflowNode[]): void {
+    for (const node of nodes) {
+      if (node.type !== 'httpRequest') continue;
+      const { baseUrl, path, method, requestConfig } = node.data;
+      try {
+        if (!baseUrl || !path || !method) {
+          throw new HttpRequestConfigError('Endpoint metadata is incomplete.');
+        }
+        buildHttpRequestUrl(baseUrl, path, requestConfig);
+        buildHttpRequestOptions(method, requestConfig);
+      } catch (error) {
+        if (error instanceof HttpRequestConfigError) {
+          throw new BadRequestException(
+            `HTTP Request node ${node.id}: ${error.message}`,
+          );
+        }
+        throw error;
+      }
+    }
+  }
+
+  private normalizeNodeRequestConfig(
+    nodeId: string,
+    value: unknown,
+  ): HttpRequestConfig {
+    try {
+      return normalizeHttpRequestConfig(value);
+    } catch (error) {
+      if (error instanceof HttpRequestConfigError) {
+        throw new BadRequestException(
+          `HTTP Request node ${nodeId}: ${error.message}`,
+        );
+      }
+      throw error;
+    }
   }
 
   private normalizeEdge(

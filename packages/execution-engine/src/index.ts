@@ -23,3 +23,7 @@ export type {
   StepSuccessUpdate,
   StoredExecution,
 } from './types';
+
+export * from './http-request-config';
+export * from './http-request-url';
+export * from './http-request-options';

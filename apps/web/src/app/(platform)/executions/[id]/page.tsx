@@ -1,14 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import {
-  useEffect,
-  useState,
-} from 'react';
-import {
-  useParams,
-  useRouter,
-} from 'next/navigation';
+import { useParams } from 'next/navigation';
+import { useExecutionPolling } from '../../../../components/execution/use-execution-polling';
 
 type ExecutionStatus =
   | 'PENDING'
@@ -265,103 +259,22 @@ function stringifyJson(
   }
 }
 
+function getNextDelay(execution: ExecutionDetail): number | null {
+  return execution.status === 'PENDING' || execution.status === 'RUNNING' ? 1000 : null;
+}
+
 export default function ExecutionDetailPage() {
   const params =
     useParams<{
       id: string;
     }>();
 
-  const router = useRouter();
-
-  const [
-    execution,
-    setExecution,
-  ] = useState<ExecutionDetail | null>(
-    null,
-  );
-
-  const [
-    isLoading,
-    setIsLoading,
-  ] = useState(true);
-
-  const [
-    error,
-    setError,
-  ] = useState('');
-
   const executionId = params.id;
-
-  useEffect(() => {
-    async function loadExecution() {
-      const token =
-        localStorage.getItem(
-          'nexus_access_token',
-        );
-
-      if (!token) {
-        router.replace('/login');
-        return;
-      }
-
-      try {
-        const response =
-          await fetch(
-            `${process.env.NEXT_PUBLIC_API_URL}/executions/${executionId}`,
-            {
-              headers: {
-                Authorization:
-                  `Bearer ${token}`,
-              },
-            },
-          );
-
-        if (
-          response.status === 401
-        ) {
-          localStorage.removeItem(
-            'nexus_access_token',
-          );
-
-          router.replace('/login');
-          return;
-        }
-
-        if (
-          response.status === 404
-        ) {
-          setError(
-            'Execution not found.',
-          );
-
-          return;
-        }
-
-        if (!response.ok) {
-          throw new Error(
-            'Unable to load execution.',
-          );
-        }
-
-        const data:
-          ExecutionDetail =
-          await response.json();
-
-        setExecution(data);
-      } catch {
-        setError(
-          'Unable to load execution details.',
-        );
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
-    void loadExecution();
-  }, [
-    executionId,
-    router,
-  ]);
+  const { data: execution, isLoading, error, refreshError } = useExecutionPolling<ExecutionDetail>({
+    endpoint: `/executions/${encodeURIComponent(executionId)}`,
+    getNextDelay,
+    errorMessage: 'Unable to load execution details.',
+  });
 
   if (isLoading) {
     return (
@@ -413,6 +326,11 @@ export default function ExecutionDetailPage() {
 
   return (
     <div className="max-w-6xl">
+      {(refreshError || execution.status === 'PENDING' || execution.status === 'RUNNING') && (
+        <div role="status" className={`mb-4 rounded-xl border px-4 py-3 text-sm ${refreshError ? 'border-amber-900/50 bg-amber-950/20 text-amber-300' : 'border-blue-900/50 bg-blue-950/20 text-blue-300'}`}>
+          {refreshError || (execution.status === 'PENDING' ? 'Waiting for worker. Updating automatically...' : 'Execution in progress. Updating automatically...')}
+        </div>
+      )}
       <Link
         href="/executions"
         className="inline-block text-sm text-zinc-500 transition hover:text-white"
