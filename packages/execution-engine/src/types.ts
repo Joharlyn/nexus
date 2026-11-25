@@ -61,6 +61,8 @@ export interface ExecutionStore {
     input: JsonObject,
   ): Promise<void>;
 
+  markStepRequestUrl(stepId: string, url: string): Promise<void>;
+
   markStepSucceeded(
     stepId: string,
     update: StepSuccessUpdate,

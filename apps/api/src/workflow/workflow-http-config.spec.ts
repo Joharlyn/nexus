@@ -136,4 +136,18 @@ describe('WorkflowService HTTP request configuration', () => {
     await expect(service.validateDefinition('user-1', 'workflow-1', 'version-1', draft)).rejects.toThrow(/GET requests/);
     expect(writes).toHaveLength(0);
   });
+
+  it('persists explicit dynamic opt-in and validates ancestor references', async () => {
+    const { service, writes } = fixture();
+    const draft = definition({ requestConfig: { dynamicReferences: true, pathParameters: { id: '{{nodes.start.output.nodeId}}' } } });
+    await service.updateDefinition('user-1', 'workflow-1', 'version-1', draft);
+    expect(savedNode(writes).requestConfig).toMatchObject({ dynamicReferences: true });
+    expect((await service.validateDefinition('user-1', 'workflow-1', 'version-1', draft)).valid).toBe(true);
+  });
+
+  it('rejects a downstream reference during readiness validation', async () => {
+    const { service } = fixture();
+    const draft = definition({ requestConfig: { dynamicReferences: true, pathParameters: { id: '{{nodes.end.output.nodeId}}' } } });
+    await expect(service.validateDefinition('user-1', 'workflow-1', 'version-1', draft)).rejects.toThrow(/ancestor/);
+  });
 });

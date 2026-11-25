@@ -349,7 +349,7 @@ export function WorkflowEditor({
               />
             </div>
             {selectedNode?.type === 'httpRequest' && (
-              <HttpRequestInspector key={selectedNode.id} node={selectedNode} onChange={handleRequestConfigChange} />
+              <HttpRequestInspector key={selectedNode.id} node={selectedNode} nodes={nodes} edges={edges} onChange={handleRequestConfigChange} />
             )}
           </div>
         </div>

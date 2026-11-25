@@ -9,7 +9,7 @@ import {
 import {
   Prisma,
 } from '@nexus/database';
-import { buildHttpRequestUrl, buildHttpRequestOptions, HttpRequestConfigError } from '@nexus/execution-engine';
+import { ExecutionContext, validateHttpRequestForExecution, HttpRequestConfigError } from '@nexus/execution-engine';
 
 import { PrismaService } from '../prisma/prisma.service';
 import { validateWorkflowGraph } from '../workflow/workflow-graph-validator';
@@ -149,6 +149,8 @@ export class ExecutionService {
       });
     }
 
+    const context = new ExecutionContext(definition);
+
     const orderedNodes =
       this.topologicalSort(
         definition,
@@ -157,10 +159,7 @@ export class ExecutionService {
     const steps =
       orderedNodes.map(
         (node, index) =>
-          this.buildStepMetadata(
-            node,
-            index + 1,
-          ),
+          this.buildStepMetadata(node, index + 1, context),
       );
 
     const definitionSnapshot:
@@ -817,6 +816,7 @@ export class ExecutionService {
   private buildStepMetadata(
     node: ExecutionNode,
     sequence: number,
+    context: ExecutionContext,
   ): StepMetadata {
     const label =
       typeof node.data.label ===
@@ -887,7 +887,7 @@ export class ExecutionService {
       method,
 
       url:
-        this.buildUrl(baseUrl, path, node.id, method, node.data.requestConfig),
+        this.buildUrl(baseUrl, path, node.id, method, node.data.requestConfig, context),
     };
   }
 
@@ -897,10 +897,10 @@ export class ExecutionService {
     nodeId: string,
     method: string,
     requestConfig: unknown,
-  ): string {
+    context: ExecutionContext,
+  ): string | null {
     try {
-      buildHttpRequestOptions(method, requestConfig);
-      return buildHttpRequestUrl(baseUrl, path, requestConfig);
+      return validateHttpRequestForExecution(baseUrl, path, method, requestConfig, nodeId, context);
     } catch (error) {
       if (error instanceof HttpRequestConfigError) {
         throw new BadRequestException(

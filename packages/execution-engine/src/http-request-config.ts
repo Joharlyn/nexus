@@ -21,6 +21,7 @@ export type HttpRequestConfig = {
   headers: HttpRequestParameter[];
   body?: JsonValue;
   timeoutMs: number;
+  dynamicReferences?: boolean;
 };
 
 export class HttpRequestConfigError extends Error {
@@ -155,7 +156,7 @@ export function normalizeHttpRequestConfig(value: unknown): HttpRequestConfig {
   if (!isRecord(value)) fail('requestConfig must be an object.');
 
   const allowedFields = new Set([
-    'pathParameters', 'queryParameters', 'headers', 'body', 'timeoutMs',
+    'pathParameters', 'queryParameters', 'headers', 'body', 'timeoutMs', 'dynamicReferences',
   ]);
   if (Object.keys(value).some((key) => !allowedFields.has(key))) {
     fail('requestConfig contains an unsupported field.');
@@ -177,6 +178,11 @@ export function normalizeHttpRequestConfig(value: unknown): HttpRequestConfig {
     headers: normalizeRows(value.headers, 'headers'),
     timeoutMs,
   };
+
+  if (value.dynamicReferences !== undefined) {
+    if (typeof value.dynamicReferences !== 'boolean') fail('dynamicReferences must be a boolean.');
+    config.dynamicReferences = value.dynamicReferences;
+  }
 
   if (Object.prototype.hasOwnProperty.call(value, 'body')) {
     const body = normalizeJson(value.body);

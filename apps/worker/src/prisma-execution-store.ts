@@ -123,6 +123,10 @@ export class PrismaExecutionStore
     });
   }
 
+  async markStepRequestUrl(stepId: string, url: string): Promise<void> {
+    await this.prisma.workflowExecutionStep.update({ where: { id: stepId }, data: { url } });
+  }
+
   async markStepSucceeded(
     stepId: string,
     update:

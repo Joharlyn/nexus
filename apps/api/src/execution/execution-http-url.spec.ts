@@ -127,4 +127,20 @@ describe('ExecutionService HTTP URL preparation', () => {
     expect(writes[0].definition.nodes[1].data).toMatchObject({ requestConfig: { body: { title: 'Nexus' } } });
     expect(queued).toEqual(['execution-1']);
   });
+
+  it('defers dynamic URL and preserves the opted-in snapshot before queueing', async () => {
+    const requestConfig = { dynamicReferences: true, pathParameters: { id: '{{nodes.start.output.nodeId}}' } };
+    const { execute, writes, queued } = fixture('/products/:id', { requestConfig });
+    await execute();
+    expect(writes[0].steps.create[1].url).toBeNull();
+    expect(writes[0].definition.nodes[1].data).toMatchObject({ requestConfig });
+    expect(queued).toEqual(['execution-1']);
+  });
+
+  it('rejects a downstream reference before creating or queueing execution', async () => {
+    const { execute, writes, queued } = fixture('/products/:id', { requestConfig: { dynamicReferences: true, pathParameters: { id: '{{nodes.end.output.nodeId}}' } } });
+    await expect(execute()).rejects.toThrow(/ancestor/);
+    expect(writes).toHaveLength(0);
+    expect(queued).toHaveLength(0);
+  });
 });

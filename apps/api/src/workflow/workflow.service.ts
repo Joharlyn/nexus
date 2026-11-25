@@ -10,8 +10,8 @@ import { Prisma } from '@nexus/database';
 import {
   HttpRequestConfigError,
   normalizeHttpRequestConfig,
-  buildHttpRequestUrl,
-  buildHttpRequestOptions,
+  ExecutionContext,
+  validateHttpRequestForExecution,
   type HttpRequestConfig,
 } from '@nexus/execution-engine';
 import { PrismaService } from '../prisma/prisma.service';
@@ -259,7 +259,7 @@ export class WorkflowService {
       );
 
     const validation = validateWorkflowGraph(definition.nodes, definition.edges);
-    if (validation.valid) this.validateExecutableHttpNodes(definition.nodes);
+    if (validation.valid) this.validateExecutableHttpNodes(definition.nodes, definition.edges);
     return validation;
   }
 
@@ -746,7 +746,8 @@ export class WorkflowService {
     };
   }
 
-  private validateExecutableHttpNodes(nodes: NormalizedWorkflowNode[]): void {
+  private validateExecutableHttpNodes(nodes: NormalizedWorkflowNode[], edges: NormalizedWorkflowEdge[]): void {
+    const context = new ExecutionContext({ nodes, edges });
     for (const node of nodes) {
       if (node.type !== 'httpRequest') continue;
       const { baseUrl, path, method, requestConfig } = node.data;
@@ -754,8 +755,7 @@ export class WorkflowService {
         if (!baseUrl || !path || !method) {
           throw new HttpRequestConfigError('Endpoint metadata is incomplete.');
         }
-        buildHttpRequestUrl(baseUrl, path, requestConfig);
-        buildHttpRequestOptions(method, requestConfig);
+        validateHttpRequestForExecution(baseUrl, path, method, requestConfig, node.id, context);
       } catch (error) {
         if (error instanceof HttpRequestConfigError) {
           throw new BadRequestException(

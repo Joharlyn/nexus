@@ -1,10 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import type { Node } from '@xyflow/react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Edge, Node } from '@xyflow/react';
 import {
   buildHttpRequestOptions,
   buildHttpRequestUrl,
+  ExecutionContext,
+  parseDataReference,
+  validateHttpRequestForExecution,
   createDefaultHttpRequestConfig,
   getHttpPathParameterNames,
   normalizeHttpRequestConfig,
@@ -49,7 +52,72 @@ function Rows({ title, rows, onChange }: {
   );
 }
 
-function RequestDialog({ node, onApply, onCancel }: {
+type ReferenceGraph = { nodes: Node[]; edges: Edge[] };
+
+function ReferencePicker({ sources }: { sources: Node[] }) {
+  const [sourceId, setSourceId] = useState('');
+  const [suffix, setSuffix] = useState('');
+  const [copyStatus, setCopyStatus] = useState('');
+  const source = sources.find(item => item.id === sourceId);
+  let expression = '';
+  let error = '';
+  if (source) {
+    try {
+      const candidate = `nodes.${source.id}.output${suffix.trim()}`;
+      const parsed = parseDataReference(candidate);
+      if (parsed.nodeId !== source.id) throw new Error('Invalid output path.');
+      expression = `{{${candidate}}}`;
+    } catch (caught) { error = message(caught); }
+  }
+  async function copy(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopyStatus('Copied. Paste the reference into a value field.');
+    } catch {
+      setCopyStatus('Clipboard unavailable. Select and copy the reference manually.');
+    }
+  }
+  return (
+    <section className="space-y-3 rounded-lg border border-cyan-900/60 bg-cyan-950/10 p-4">
+      <h3 className="text-sm font-semibold text-cyan-300">Build a data reference</h3>
+      {sources.length === 0 ? <p className="text-xs text-zinc-400">No available ancestor nodes. Connect a preceding node first.</p> : <>
+        <label className="block space-y-1 text-xs text-zinc-300">
+          <span>Source node</span>
+          <select className={field} value={source ? sourceId : ''} onChange={event => {
+            const id = event.target.value;
+            setSourceId(id);
+            setSuffix(sources.find(item => item.id === id)?.type === 'httpRequest' ? '.body' : '');
+            setCopyStatus('');
+          }}>
+            <option value="">Select an ancestor node</option>
+            {sources.map(item => <option key={item.id} value={item.id}>{string(item.data.label) || item.type || 'Node'} — {item.id}</option>)}
+          </select>
+        </label>
+        {source && <>
+          <label className="block space-y-1 text-xs text-zinc-300">
+            <span>Output property path</span>
+            <input className={`${field} font-mono`} value={suffix} onChange={event => { setSuffix(event.target.value); setCopyStatus(''); }} placeholder=".body.id" spellCheck={false} />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {(source.type === 'httpRequest' ? ['', '.body', '.statusCode', '.body.id', '.body.products[0]'] : ['', '.nodeId']).map(value =>
+              <button type="button" key={value} className={secondary} onClick={() => { setSuffix(value); setCopyStatus(''); }}>{value || 'Entire output'}</button>)}
+          </div>
+          {error ? <p role="alert" className="text-xs text-amber-300">{error}</p> : <>
+            <input className={`${field} font-mono`} aria-label="Generated data reference" readOnly value={expression} onFocus={event => event.currentTarget.select()} />
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={secondary} onClick={() => void copy(expression)}>Copy reference</button>
+              <button type="button" className={secondary} onClick={() => void copy(JSON.stringify(expression))}>Copy JSON string</button>
+            </div>
+          </>}
+          {copyStatus && <p role="status" className="text-xs text-zinc-400">{copyStatus}</p>}
+        </>}
+      </>}
+      <p className="text-xs leading-relaxed text-zinc-400">Paste references into path, query or header values. In JSON, use a quoted reference as a value (Copy JSON string) to preserve its original type. Property paths are examples; actual fields depend on the source response.</p>
+    </section>
+  );
+}
+
+function RequestDialog({ node, nodes, edges, onApply, onCancel }: ReferenceGraph & {
   node: Node;
   onApply: (config: HttpRequestConfig) => void;
   onCancel: () => void;
@@ -59,6 +127,7 @@ function RequestDialog({ node, onApply, onCancel }: {
     try { return { config: normalizeHttpRequestConfig(node.data.requestConfig), error: '' }; }
     catch (error) { return { config: createDefaultHttpRequestConfig(), error: message(error) }; }
   });
+  const [dynamicReferences, setDynamicReferences] = useState(initial.config.dynamicReferences === true);
   const [pathParameters, setPathParameters] = useState(initial.config.pathParameters);
   const [queryParameters, setQueryParameters] = useState(initial.config.queryParameters);
   const [headers, setHeaders] = useState(initial.config.headers);
@@ -69,6 +138,17 @@ function RequestDialog({ node, onApply, onCancel }: {
   const method = string(node.data.method);
   const baseUrl = string(node.data.baseUrl);
   const path = string(node.data.path);
+  const graph = useMemo(() => {
+    try {
+      const context = new ExecutionContext({ nodes, edges });
+      const sources = nodes.filter(item => {
+        if (!context.isAncestor(item.id, node.id)) return false;
+        try { return parseDataReference(`nodes.${item.id}.output`).nodeId === item.id; }
+        catch { return false; }
+      });
+      return { context, sources, error: '' };
+    } catch (error) { return { context: null, sources: [], error: message(error) }; }
+  }, [nodes, edges, node.id]);
   let names: string[] = [];
   let routeError = '';
   try { names = getHttpPathParameterNames(path); }
@@ -86,6 +166,7 @@ function RequestDialog({ node, onApply, onCancel }: {
     const config = normalizeHttpRequestConfig({
       pathParameters: Object.fromEntries(names.map(name => [name, Object.prototype.hasOwnProperty.call(pathParameters, name) ? pathParameters[name] : ''])),
       queryParameters, headers, timeoutMs: Number(timeout),
+      ...(dynamicReferences ? { dynamicReferences: true } : {}),
       ...(hasBody ? { body: JSON.parse(bodyText) as unknown } : {}),
     });
     buildHttpRequestOptions(method, config);
@@ -93,9 +174,17 @@ function RequestDialog({ node, onApply, onCancel }: {
   }
 
   let preview = '';
+  let deferred = false;
   let previewError = '';
-  try { preview = buildHttpRequestUrl(baseUrl, path, configuration()); }
-  catch (error) { previewError = message(error); }
+  try {
+    const config = configuration();
+    if (dynamicReferences) {
+      if (!graph.context) throw new Error(graph.error);
+      const result = validateHttpRequestForExecution(baseUrl, path, method, config, node.id, graph.context);
+      if (result === null) deferred = true;
+      else preview = result;
+    } else preview = buildHttpRequestUrl(baseUrl, path, config);
+  } catch (error) { previewError = message(error); }
 
   function apply() {
     try { onApply(configuration()); }
@@ -112,6 +201,14 @@ function RequestDialog({ node, onApply, onCancel }: {
       </div>
       <div className="space-y-6 p-6">
         {initial.error && <p role="alert" className="text-sm text-amber-300">Stored configuration could not be read: {initial.error}. Applying replaces it with the values below.</p>}
+        <section className="space-y-2 rounded-lg border border-zinc-800 p-4">
+          <label className="flex items-center gap-2 text-sm font-semibold text-white">
+            <input type="checkbox" checked={dynamicReferences} onChange={event => { setDynamicReferences(event.target.checked); setApplyError(''); }} /> Enable dynamic references
+          </label>
+          <p className="text-xs leading-relaxed text-zinc-400">When enabled, references in request values are resolved at runtime using successful outputs of ancestor nodes. When disabled, all values are literal.</p>
+          {dynamicReferences && graph.error && <p role="alert" className="text-xs text-amber-300">{graph.error}</p>}
+          {dynamicReferences && !graph.error && <ReferencePicker sources={graph.sources} />}
+        </section>
         <section className="space-y-2">
           <h3 className="text-sm font-semibold text-white">Path parameters</h3>
           {routeError ? <p className="text-xs text-red-400">{routeError}</p> : names.length === 0 ? <p className="text-xs text-zinc-500">This endpoint has no path parameters.</p> : names.map(name => (
@@ -142,7 +239,8 @@ function RequestDialog({ node, onApply, onCancel }: {
         </label>
         <section className="space-y-2 rounded-lg border border-zinc-800 bg-zinc-900/50 p-3">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-400">URL preview</h3>
-          {preview ? <p className="break-all font-mono text-sm text-cyan-300">{preview}</p> : <p className="text-sm text-amber-300">{previewError}</p>}
+          {deferred ? <p className="text-sm text-cyan-300">Resolved at runtime — reference syntax and dependencies are valid.</p> : preview ? <p className="break-all font-mono text-sm text-cyan-300">{preview}</p> : <p className="text-sm text-amber-300">{previewError}</p>}
+          {dynamicReferences && <p className="text-xs text-zinc-400">Output properties and final values are checked during execution. Drafts with incomplete references may be saved, but Validate must pass before Run.</p>}
           <p className="text-xs text-zinc-500">A draft may have missing path parameters, but validation and execution require a complete URL.</p>
         </section>
         {applyError && <p role="alert" className="text-sm text-red-400">{applyError}</p>}
@@ -158,7 +256,7 @@ function RequestDialog({ node, onApply, onCancel }: {
   );
 }
 
-export function HttpRequestInspector({ node, onChange }: {
+export function HttpRequestInspector({ node, nodes, edges, onChange }: ReferenceGraph & {
   node: Node;
   onChange: (nodeId: string, config: HttpRequestConfig) => void;
 }) {
@@ -167,7 +265,7 @@ export function HttpRequestInspector({ node, onChange }: {
   let summary = 'Default request options';
   try {
     const config = normalizeHttpRequestConfig(node.data.requestConfig);
-    summary = `${config.queryParameters.filter(row => row.enabled).length} query · ${config.headers.filter(row => row.enabled).length} headers · ${config.timeoutMs / 1000}s`;
+    summary = `${config.queryParameters.filter(row => row.enabled).length} query · ${config.headers.filter(row => row.enabled).length} headers · ${config.timeoutMs / 1000}s${config.dynamicReferences ? ' · Dynamic' : ''}`;
   } catch (error) { summary = message(error); }
   return (
     <section className="space-y-3 border-t border-zinc-800 p-4">
@@ -175,7 +273,7 @@ export function HttpRequestInspector({ node, onChange }: {
       <p className="break-words text-xs text-zinc-400">{configured ? summary : 'Select an API and endpoint first.'}</p>
       <button type="button" disabled={!configured} className={`${secondary} w-full`} onClick={() => setOpen(true)}>Configure request</button>
       <p className="text-xs leading-relaxed text-zinc-500">Changing the API or endpoint resets advanced options.</p>
-      {open && configured && <RequestDialog node={node} onCancel={() => setOpen(false)} onApply={config => { onChange(node.id, config); setOpen(false); }} />}
+      {open && configured && <RequestDialog node={node} nodes={nodes} edges={edges} onCancel={() => setOpen(false)} onApply={config => { onChange(node.id, config); setOpen(false); }} />}
     </section>
   );
 }

@@ -27,3 +27,9 @@ export type {
 export * from './http-request-config';
 export * from './http-request-url';
 export * from './http-request-options';
+export * from './data-reference';
+export * from './execution-context';
+export * from './data-reference-resolver';
+export * from './dynamic-http-url';
+export * from './dynamic-http-options';
+export * from './http-request-readiness';
