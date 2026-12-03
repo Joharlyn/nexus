@@ -11,7 +11,7 @@ export default function PlatformLayout({
       <div className="flex min-h-screen bg-black text-white">
         <Sidebar />
 
-        <main className="flex-1 p-10">
+        <main className="min-w-0 flex-1 p-10">
           {children}
         </main>
       </div>

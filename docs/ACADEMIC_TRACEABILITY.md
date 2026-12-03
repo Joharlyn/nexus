@@ -17,7 +17,8 @@ Ideas Preaprobadas y Lineamientos Generales, pp. 3–4: topic 27 API integration
 | Entregable 4 | 2026-11-18 | Visual workflows, graph validation, async worker, history; 49 API tests |
 | Entregable 5 | 2026-11-25 | HTTP advanced, polling, dynamic references; 223 engine/API tests; fc8b6d2 |
 | Entregable 6 | 2026-12-02 | Conditions, retries, encrypted credentials Phase 3.7 + hotfix; 584 accumulated tests; 73b67e2 |
-| Phase 4.1 | 2026-12-03 | User terminal: 138 API tests incl 15 new analytics tests; uncommitted |
+| Phase 4.1 | 2026-12-03 | User terminal: 138 API tests incl 15 new analytics tests; committed in 12c19bd |
+| Phase 4.2–4.5 | 2026-12-03 | Analytics API, retry coverage, dashboard and validation; 648/648 fresh regression tests, 5/5 builds; browser and independent SQL checks; consolidated Git checkpoint pending |
 
 ## Traceability: original proposal vs current snapshot
 
@@ -30,12 +31,12 @@ Ideas Preaprobadas y Lineamientos Generales, pp. 3–4: topic 27 API integration
 | Async worker, error handling, retries | Present, prior functional evidence |
 | Execution history and diagnostics | Present, prior functional evidence |
 | Encrypted API credentials | Present, Phase 3.8 later completion reported; preserve actual evidence |
-| Analytics | 4.1 pure contract complete; 4.2–4.5 pending |
+| Analytics | 4.1–4.5 technical validation complete; checkpoint pending. See OBSERVABILITY_ANALYTICS_VALIDATION.md |
 | Responsive attractive UI/UX | Final visual refinement still to plan; do not conflate functional placeholder with completion |
 | Formal workflow publication | Version schema/snapshots present, formal lifecycle not established as delivered; verify scope |
 | OpenAPI, CI, deployment | Mentioned in original proposal; no CI workflow in snapshot, no confirmed OpenAPI setup or deployed environment; verify commitments |
 | WebSockets | Conditional technology in proposal; polling implemented and documented; no automatic requirement to replace it |
-| Unit/integration/E2E/user evaluation | Extensive historical automation; root-only API E2E spec is not complete product E2E coverage; user evaluation evidence not supplied |
+| Unit/integration/E2E/user evaluation | 648 fresh tests incl PostgreSQL integration, developer browser QA and independent SQL; root-only API E2E spec is not complete product E2E coverage; independent user evaluation evidence not supplied |
 | User manual, technical docs, final thesis/presentation | Prior technical reports available, consolidated thesis/manual/final rubric not supplied |
 
 ## Thesis structure required by supplied ITLA guide
@@ -53,11 +54,11 @@ Visible format: letter paper, 1-inch digital margins, Times New Roman 12, double
 
 ## Proposed release gates (not historical commitments or phase numbers)
 
-1. Finish Analytics 4.2–4.5 according to contract, consolidate validation evidence and checkpoint.
+1. Analytics technical acceptance and evidence consolidated; review staged changes and publish checkpoint.
 2. Compare proposal vs implemented scope, close or explicitly document approved deviations; review final UI/UX and direct endpoint testing, registration experience, version lifecycle and deployment requirements before expanding.
 3. Validate full system (real PostgreSQL, Redis, worker, frontend; end-to-end flows, regression, access control, synthetic secrets, user evaluation). Review production security limits: SSRF/egress, TLS, key provisioning, token storage, logging, queue/recovery, dependency and performance review. Do not claim production-ready solely from passing tests.
 4. Finish thesis, technical documentation, reproducible setup, user manual, presentation/demo and final release evidence; confirm advisor rubric and full guide. Keep academic progress in parallel, not only after coding.
 
 ## Evidence still to obtain when needed
 
-Safe .env.example templates; original raw Phase 3.8 functional evidence; current consolidated thesis draft (if any); complete institutional guide (missing pages), exact final assignment/rubric and advisor feedback (if any); user evaluation data and instrument; deployment and security validation evidence. None is a blocker for beginning Phase 4.2 against unchanged source.
+Safe .env.example templates received separately; original raw Phase 3.8 functional evidence; current consolidated thesis draft (if any); complete institutional guide (missing pages), exact final assignment/rubric and advisor feedback (if any); user evaluation data and instrument; deployment and security validation evidence. Review outstanding evidence before final release and thesis submission.

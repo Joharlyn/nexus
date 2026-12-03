@@ -1,6 +1,6 @@
 # Nexus — Project context
 
-Baseline: 2026-12-03 · `main` · committed HEAD `73b67e2` + untracked Phase 4.1 files.
+Baseline: 2026-12-03 · `main` · last confirmed published HEAD `12c19bd`; Phase 4.2–4.5 changes validated, consolidated checkpoint pending operator confirmation. See OBSERVABILITY_ANALYTICS_VALIDATION.md.
 
 This is a continuity record, not a production certification or a replacement for the original roadmap or institutional documents. Code assertions are based on the supplied snapshot; historical test results are reported evidence, not fresh executions.
 
@@ -17,6 +17,10 @@ pnpm workspace monorepo. `apps/web`: Next.js 16.3.8, React 19, Tailwind, React F
 Backend modules: Identity, Workspace, API Registry, Workflow, Execution, Credentials, Observability, Prisma. Frontend: /login, /dashboard, /apis, /apis/[id], /credentials, /workflows, /workflows/[id], /executions, /executions/[id], /settings, root redirect. Settings is a placeholder; do not advertise it as complete workspace administration. Registration is available via backend; no dedicated /register page in this snapshot.
 
 Prisma schema: User, Workspace, WorkspaceMember, Api, ApiEndpoint, Credential, Workflow, WorkflowVersion, WorkflowExecution, WorkflowExecutionStep (10 models, six migrations). Retry histories are nullable JSON in WorkflowExecutionStep.retryAttempts, not a separate attempts table. WorkflowExecution has nullable workflow/version relations with SetNull; surviving executions remain visible in analytics after workflow removal. Version foundation is not equivalent to formal publication/version management.
+
+## Analytics (Phase 4)
+
+Authenticated `GET /observability/summary` provides 7d/30d/90d UTC creation-cohort counts, terminal success and measured duration, daily activity, HTTP retry/recovery coverage and bounded recent/failing workflow lists. Current inventory is independent of range. Repeatable Read and server-derived membership preserve a scoped consistent snapshot. Dashboard refreshes on demand; no polling or new dependencies/migrations. 648/648 fresh regression tests and 5/5 builds on 2026-12-03; browser and independent SQL execution metrics validated. Known historical PENDING execution and production-readiness gaps remain. See OBSERVABILITY_ANALYTICS_VALIDATION.md.
 
 ## Invariants
 
