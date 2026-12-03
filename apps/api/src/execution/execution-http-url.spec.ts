@@ -1,9 +1,17 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { ExecutionQueueService } from './execution-queue.service';
 import { ExecutionService } from './execution.service';
 
-function fixture(path = '/products', extra: Record<string, unknown> = {}) {
+type Status = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED';
+type QueueScenario = {
+  queueFailure?: boolean;
+  statusAfterEnqueue?: Status;
+  transactionFailure?: boolean;
+  stepFailure?: boolean;
+};
+
+function fixture(path = '/products', extra: Record<string, unknown> = {}, scenario: QueueScenario = {}) {
   const definition = {
     nodes: [
       { id: 'start', type: 'start', position: { x: 0, y: 0 }, data: { label: 'Start' } },
@@ -24,6 +32,10 @@ function fixture(path = '/products', extra: Record<string, unknown> = {}) {
   };
   const writes: CreatedData[] = [];
   const queued: string[] = [];
+  let status: Status = 'PENDING';
+  let transactionCalls = 0;
+  const executionUpdates: unknown[] = [];
+  const stepUpdates: unknown[] = [];
   const prisma = {
     workspaceMember: { findFirst: async () => ({ workspaceId: 'workspace-1', role: 'OWNER' }) },
     workflow: { findFirst: async () => ({
@@ -35,22 +47,50 @@ function fixture(path = '/products', extra: Record<string, unknown> = {}) {
         writes.push(args.data);
         return { id: 'execution-1' };
       },
-      findFirst: async () => ({ id: 'execution-1', status: 'PENDING' }),
+      findFirst: async () => ({ id: 'execution-1', status }),
+    },
+    $transaction: async (callback: (tx: {
+      workflowExecution: { updateMany: (args: unknown) => Promise<{ count: number }> };
+      workflowExecutionStep: { updateMany: (args: unknown) => Promise<{ count: number }> };
+    }) => Promise<void>) => {
+      transactionCalls++;
+      if (scenario.transactionFailure) throw new Error('private database diagnostic');
+      const before = status;
+      try {
+        await callback({
+          workflowExecution: { updateMany: async (args) => {
+            executionUpdates.push(args);
+            if (status !== 'PENDING') return { count: 0 };
+            status = 'FAILED';
+            return { count: 1 };
+          } },
+          workflowExecutionStep: { updateMany: async (args) => {
+            stepUpdates.push(args);
+            if (scenario.stepFailure) throw new Error('private step diagnostic');
+            return { count: 3 };
+          } },
+        });
+      } catch (error) { status = before; throw error; }
     },
   };
-  const queue = { enqueue: async (id: string) => { queued.push(id); } };
+  const queue = { enqueue: async (id: string) => {
+    queued.push(id);
+    status = scenario.statusAfterEnqueue ?? status;
+    if (scenario.queueFailure) throw new Error('private Redis diagnostic');
+  } };
   const service = new ExecutionService(
     prisma as unknown as PrismaService,
     queue as unknown as ExecutionQueueService,
   );
   const execute = () => service.create('user-1', { workflowId: 'workflow-1', versionId: 'version-1' });
-  return { execute, writes, queued };
+  return { execute, writes, queued, executionUpdates, stepUpdates, transactionCalls: () => transactionCalls, status: () => status };
 }
 
 describe('ExecutionService HTTP URL preparation', () => {
   it('preserves legacy static endpoints and enqueues the prepared execution', async () => {
-    const { execute, writes, queued } = fixture();
+    const { execute, writes, queued, transactionCalls } = fixture();
     await execute();
+    expect(transactionCalls()).toBe(0);
     expect(writes).toHaveLength(1);
     expect(writes[0].steps.create).toEqual([
       expect.objectContaining({ nodeId: 'start', sequence: 1, url: null, status: 'PENDING' }),
@@ -165,5 +205,54 @@ describe('ExecutionService retry readiness', () => {
     await expect(execute()).rejects.toThrow(BadRequestException);
     expect(writes).toHaveLength(0);
     expect(queued).toHaveLength(0);
+  });
+});
+
+
+describe('ExecutionService enqueue compensation', () => {
+  it('atomically closes an unclaimed execution and its pending steps with safe diagnostics', async () => {
+    const f = fixture('/products', {}, { queueFailure: true });
+    await expect(f.execute()).resolves.toEqual({ id: 'execution-1', status: 'FAILED' });
+    expect(f.transactionCalls()).toBe(1);
+    expect(f.queued).toEqual(['execution-1']);
+    expect(f.executionUpdates).toEqual([{
+      where: { id: 'execution-1', workspaceId: 'workspace-1', status: 'PENDING' },
+      data: { status: 'FAILED', error: 'Execution could not be confirmed in the queue before processing.', finishedAt: expect.any(Date), durationMs: 0 },
+    }]);
+    const finishedAt = (f.executionUpdates[0] as { data: { finishedAt: Date } }).data.finishedAt;
+    expect(f.stepUpdates).toEqual([{
+      where: { executionId: 'execution-1', status: 'PENDING' },
+      data: { status: 'SKIPPED', finishedAt, durationMs: 0 },
+    }]);
+  });
+
+  it.each(['RUNNING', 'COMPLETED', 'FAILED'] as const)('preserves a %s execution when compensation loses the claim race', async (status) => {
+    const f = fixture('/products', {}, { queueFailure: true, statusAfterEnqueue: status });
+    await expect(f.execute()).resolves.toEqual({ id: 'execution-1', status });
+    expect(f.transactionCalls()).toBe(1);
+    expect(f.executionUpdates).toHaveLength(1);
+    expect(f.stepUpdates).toHaveLength(0);
+    expect(f.queued).toHaveLength(1);
+  });
+
+  it('reports a safe 503 with the existing ID if the compensation database is unavailable', async () => {
+    const f = fixture('/products', {}, { queueFailure: true, transactionFailure: true });
+    const error = await f.execute().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ServiceUnavailableException);
+    expect((error as ServiceUnavailableException).getResponse()).toEqual({
+      message: 'The execution queue outcome could not be confirmed.', executionId: 'execution-1',
+    });
+    expect(f.queued).toHaveLength(1);
+    expect(f.stepUpdates).toHaveLength(0);
+  });
+
+  it('requests both writes inside one transaction and reports an unknown outcome if step persistence fails', async () => {
+    const f = fixture('/products', {}, { queueFailure: true, stepFailure: true });
+    await expect(f.execute()).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(f.transactionCalls()).toBe(1);
+    expect(f.executionUpdates).toHaveLength(1);
+    expect(f.stepUpdates).toHaveLength(1);
+    expect(f.status()).toBe('PENDING'); // simulated rollback, not a real PostgreSQL test
+    expect(f.queued).toHaveLength(1);
   });
 });

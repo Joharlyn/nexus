@@ -11,7 +11,8 @@ function fixture({requestConfig=config, method='GET', persist=true, graph, persi
  const steps=definition.nodes.map((n,i)=>({id:n.id,nodeId:n.id,nodeType:n.type,nodeLabel:n.id,sequence:i+1,method:n.type==='httpRequest'?method:null,url:n.type==='httpRequest'?`https://example.com/${n.id}`:null}));
  const events=[];
  const store={findExecution:async()=>({id:'run',status:'PENDING',definition,steps})};
- for(const name of ['markExecutionRunning','markStepRunning','markStepRequestUrl','markStepSucceeded','markStepFailed','markStepSkipped','markPendingStepsSkipped','markExecutionCompleted','markExecutionFailed']) store[name]=async(...args)=>events.push([name,...args]);
+ store.tryClaimExecution=async(...args)=>{events.push(['tryClaimExecution',...args]);return true;};
+ for(const name of ['markStepRunning','markStepRequestUrl','markStepSucceeded','markStepFailed','markStepSkipped','markPendingStepsSkipped','markExecutionCompleted','markExecutionFailed']) store[name]=async(...args)=>events.push([name,...args]);
  if(persist) store.recordStepRetryAttempt=async(id,record)=>{events.push(['attempt',id,record]);if(persistError)throw Error('storage offline');};
  const event=(name,id)=>events.find(e=>e[0]===name&&(id===undefined||e[1]===id));
  const attempts=id=>events.filter(e=>e[0]==='attempt'&&(!id||e[1]===id)).map(e=>e[2]);

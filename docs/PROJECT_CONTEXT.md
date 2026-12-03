@@ -1,6 +1,6 @@
 # Nexus — Project context
 
-Baseline: 2026-12-03 · `main` · last confirmed published HEAD `76587ae`; Phase 4.2–4.5 validated and published; Phase 5.1/5.1.1 local technical acceptance complete; new checkpoint pending. See TECHNICAL_AUDIT_PHASE5.md and DEPENDENCY_SECURITY_VALIDATION.md. See OBSERVABILITY_ANALYTICS_VALIDATION.md.
+Baseline: 2026-12-03 · `main` · last confirmed published HEAD `49bbcf3` (Phase 5.1/5.1.1); Phase 5.2 full regression and core browser smoke validated, checkpoint publication pending. See EXECUTION_RELIABILITY.md, TECHNICAL_AUDIT_PHASE5.md and DEPENDENCY_SECURITY_VALIDATION.md.
 
 This is a continuity record, not a production certification or a replacement for the original roadmap or institutional documents. Code assertions are based on the supplied snapshot; historical test results are reported evidence, not fresh executions.
 
@@ -20,11 +20,15 @@ Prisma schema: User, Workspace, WorkspaceMember, Api, ApiEndpoint, Credential, W
 
 ## Analytics (Phase 4)
 
-Authenticated `GET /observability/summary` provides 7d/30d/90d UTC creation-cohort counts, terminal success and measured duration, daily activity, HTTP retry/recovery coverage and bounded recent/failing workflow lists. Current inventory is independent of range. Repeatable Read and server-derived membership preserve a scoped consistent snapshot. Dashboard refreshes on demand; no polling or new dependencies/migrations. 648/648 fresh regression tests and 5/5 builds on 2026-12-03; browser and independent SQL execution metrics validated. Known historical PENDING execution and production-readiness gaps remain. See OBSERVABILITY_ANALYTICS_VALIDATION.md.
+Authenticated `GET /observability/summary` provides 7d/30d/90d UTC creation-cohort counts, terminal success and measured duration, daily activity, HTTP retry/recovery coverage and bounded recent/failing workflow lists. Current inventory is independent of range. Repeatable Read and server-derived membership preserve a scoped consistent snapshot. Dashboard refreshes on demand; no polling or new dependencies/migrations. 648/648 fresh regression tests and 5/5 builds on 2026-12-03; browser and independent SQL execution metrics validated. Historical PENDING execution subsequently closed administratively in Phase 5.2; production-readiness gaps remain. See OBSERVABILITY_ANALYTICS_VALIDATION.md.
 
 ## Dependency security (Phase 5.1.1)
 
 Production-only pnpm audit: 0 known advisories; full audit: 4 moderate glob/minimatch advisories deferred to Phase 5.5, no exclusions. Frozen lockfile and 648/648 tests, 5/5 builds and browser smoke passed after dependency changes. API coverage baseline: 73.37% statements, 69.97% branches, 75% functions, 73.05% lines. Existing lint findings unchanged. No runtime/schema changes or production certification. See DEPENDENCY_SECURITY_VALIDATION.md.
+
+## Execution reliability (Phase 5.2)
+
+PostgreSQL is authoritative for execution state. Atomic PENDING claim grants one worker processing ownership; ambiguous enqueue failures compensate only unclaimed PENDING records and skip pending steps transactionally. Producer acknowledgment deadline 5 s (not full HTTP deadline), no offline command queue or automatic command resend, worker reconnect policy unchanged. Explicit PENDING/RUNNING maintenance commands default to read-only, require confirmed downtime before apply, preserve history and never replay automatically. Unknown interrupted external outcomes remain explicit and durations null where unknown. Historical orphan closed and verified in UI. Fresh 700/700 tests and 5/5 builds, including five separate real-infrastructure reliability integrations. API line coverage 73.41%; security and lint baseline unchanged. No outbox, automatic recovery, distributed fence or exactly-once external effects; do not run reconciliation against active workers. See EXECUTION_RELIABILITY.md. Phase 5.3 next, not yet implemented.
 
 ## Invariants
 

@@ -11,7 +11,8 @@ function fixture(definition, transform=steps=>steps) {
   const events=[];
   const steps=transform(definition.nodes.map((n,i)=>({id:`step-${n.id}`,nodeId:n.id,nodeType:n.type,nodeLabel:n.id,sequence:i+1,method:n.type==='httpRequest'?'GET':null,url:n.type==='httpRequest'?`https://example.com/${n.id}`:null})));
   const store={findExecution:async()=>({id:'run',status:'PENDING',definition,steps})};
-  for(const name of ['markExecutionRunning','markStepRunning','markStepRequestUrl','markStepSucceeded','markStepFailed','markStepSkipped','markPendingStepsSkipped','markExecutionCompleted','markExecutionFailed']) store[name]=async(...args)=>events.push([name,...args]);
+ store.tryClaimExecution=async(...args)=>{events.push(['tryClaimExecution',...args]);return true;};
+  for(const name of ['markStepRunning','markStepRequestUrl','markStepSucceeded','markStepFailed','markStepSkipped','markPendingStepsSkipped','markExecutionCompleted','markExecutionFailed']) store[name]=async(...args)=>events.push([name,...args]);
   const event=(name,id)=>events.find(e=>e[0]===name&&(id===undefined||e[1]===`step-${id}`));
   return {engine:new ExecutionEngine(store),events,event};
 }

@@ -1,0 +1,114 @@
+# Nexus — Phase 5.2 Execution Reliability
+
+Baseline: `49bbcf3` on main, push and clean tree confirmed by operator on 2026-12-03. Phase 5.1.1 evidence: 648 tests, five builds, production dependency audit zero known advisories, four moderate development advisories and existing lint debt deferred to 5.5. See DEPENDENCY_SECURITY_VALIDATION.md.
+
+## Proposed sequence
+
+- 5.2.1 — Atomic claim: single conditional PostgreSQL update for PENDING → RUNNING. No migration, no new dependency, no retry/replay of entire workflows. Engine must stop before processing when claim is lost, and propagate storage errors without terminal writes.
+- 5.2.2 — Enqueue consistency: bound producer wait, distinguish definite rejection from ambiguous acknowledgment, use safe diagnostics and preserve consistent terminal steps. Design before implementation.
+- 5.2.3 — Interrupted execution reconciliation: establish ownership/queue evidence, bounded observation and safe terminalization; no automatic replay of possibly performed external side effects. Do not infer execution inactivity from age alone. Design before implementation.
+- 5.2.4 — Integration and fault injection on isolated PostgreSQL/Redis and controlled HTTP fixtures; validate duplicate delivery, worker interruptions, and historical orphan handling before production acceptance.
+
+## 5.2.1 contract and verification
+
+`ExecutionStore.tryClaimExecution` replaces the unconditional `markExecutionRunning` contract. `PrismaExecutionStore` uses `updateMany` with both primary key and PENDING predicate. Affected count of one grants ownership; zero denies it. Engine preserves snapshot read and early return for non-PENDING; only a successful explicit claim permits processing, credential resolution or HTTP. An invalid claim result or database exception fails closed before step/terminal writes. Existing test doubles now explicitly acknowledge claims. New tests cover two deliveries with synchronized PENDING snapshots and a single external POST, denied claim, invalid result, database error, non-PENDING and missing records. Worker unit tests verify exact conditional query and result/error semantics. Real PostgreSQL concurrency validation passed on 2026-12-03 in the isolated nexus-analytics-test database (apps/worker/integration-tests/execution-claim.postgres.test.cjs): two independent clients observed PENDING, one acquired and one was denied, exactly one local POST and three successful steps; terminal redelivery unchanged. Synthetic workspace and execution rows removed.
+
+This is at-most-one successful PENDING claim per execution under the current state machine, not exactly-once external effects, API request idempotency, or recovery from ambiguous claim acknowledgment. A crash after a successful claim can still leave RUNNING. Do not deploy mixed old and new worker versions: stop existing workers before applying the contract change. No historical record changed. The orphan `cmwmhmx300000msv9poqrv745` remains evidence; no manual requeue/deletion. REL-01/02 remain open for enqueue consistency and interrupted execution reconciliation. Operator validated 4 affected builds, 402 engine tests, 9 worker unit tests and 1 PostgreSQL integration test, all passing with no skips. Accumulated baseline 658 (412 freshly executed, 246 from prior checkpoint); not a full fresh regression.
+
+
+## 5.2.2a — Transactional enqueue failure compensation (service validation passed)
+
+A rejected enqueue acknowledgment does not establish that Redis rejected the job. The API now conditionally changes only its own workspace's still-PENDING execution to FAILED and skips pending steps in the same PostgreSQL transaction. This competes with the worker's atomic claim: if the worker wins, no step or execution state is overwritten; if compensation wins, any late delivery cannot claim the FAILED execution. Persist only a static diagnostic, not raw queue error text. A successful compensation or a lost compensation race returns the existing scoped execution resource (HTTP 201 from POST), allowing the existing UI to open its actual detail page even if its status is FAILED. A failed compensation returns a sanitized 503 including the existing execution ID; the UI already advises checking Executions before trying again. No automatic resubmission.
+
+Six new service tests cover compensation, three lost-race statuses and two database failure cases; normal enqueue also asserts no compensation. These use doubles and do not establish transaction rollback experimentally. Producer timeout/reconnect behavior, crash before enqueue or during compensation, real queue failure and interrupted RUNNING recovery remain open. No changes to Redis settings, schema, dependencies, worker, or historical rows in this increment. A durable outbox/reconciliation policy must be assessed before claiming crash consistency.
+
+Operator validated API build, 20/20 targeted tests and 181/181 API tests in 17 suites including the existing isolated observability PostgreSQL integration, no skips. Accumulated baseline 664; real enqueue compensation rollback/race testing remains pending.
+
+## 5.2.2b — Bounded queue producer (unit validation passed)
+
+Producer-only Redis options: disable offline command queue and resend of unfulfilled commands, maxRetriesPerRequest=0, connectTimeout=3000 ms, commandTimeout=4000 ms. Preserve worker settings, queue/job name, deterministic job ID and completed-job retention policy. Observe initial BullMQ readiness once; reject requests before successful initialization rather than attaching an indefinite waiter per request. Keep automatic connection reconnect behavior; if initial initialization permanently rejects, fail closed until service restart (test cold-start/recovery separately). Do not skip Redis compatibility checks. A 5000 ms application acknowledgment deadline covers queue.add; timers are cleared on success/failure, late settlements observed, no application resend. Sanitized errors and rate-limited generic connection warning. Stop accepts no new work when module destruction begins; queue close semantics unchanged.
+
+The deadline is not cancellation, proof of rejection, or an end-to-end HTTP request bound: database compensation and scoped retrieval still follow, timers depend on event-loop availability, and a command may already have been accepted. 5.2.1/5.2.2a prevent a late job from acquiring a compensated record, or preserve the worker's state if it wins. No schema or dependency changes, no replay or modification of historical records. Nine new unit tests target initialization, deterministic identity, timeout, early/synchronous and late failures, late success, stop and independent deadlines. Real BullMQ/Redis reconnect, cold-start behavior, compensation rollback, queue failure race and API crash gap remain open for 5.2.2c/5.2.3.
+
+Operator verified API build, 9/9 targeted tests, 190/190 API tests in 18 suites, including existing PostgreSQL observability tests; no failures/skips. Accumulated baseline 673 (not a fresh full monorepo regression).
+
+## 5.2.2c — Isolated queue failure integration (validation passed)
+
+Opt-in Node integration test under apps/api/integration-tests, not part of Jest. Require NEXUS_QUEUE_FAILURE_TEST=1, exact isolated PostgreSQL connection and verified database/role. Use a fresh disposable Redis 7 Alpine container named nexus-reliability-redis-test, labeled nexus.integration=queue-failure, with only 127.0.0.1:56379 mapped to 6379, initially empty. Inspect and verify before stopping/restarting only that container ID. Never stop the normal Redis instance or use application DATABASE_URL. Use real ExecutionService, ExecutionQueueService, Prisma, BullMQ Worker and execution engine; no application bootstrap or authenticated HTTP controller in this test. Local HTTP fixture counts actual POST requests.
+
+Scenarios: warmed producer outage, compensated FAILED with all steps SKIPPED and zero POST; cold startup rejects promptly while offline; warmed producer reconnects after Redis restart; observe whether cold producer recovers within probe window or requires recreation; normal job completes via real BullMQ worker, deliberate late delivery of compensated job preserves data and produces no second POST. Separate injected acknowledgment loss after real atomic claim preserves RUNNING and pending steps. Inject an error after both real compensation writes and verify transaction rollback and safe 503 with persisted ID. Test cleanup deletes only uniquely identified synthetic PostgreSQL workspace/user; Redis container is left running for explicit operator cleanup. The 10-second outage service tolerance is a test tolerance, not a guaranteed total HTTP deadline. Redis may accept commands without acknowledging them; this test does not simulate packet-level acknowledgment loss. API crash gap, interrupted RUNNING reconciliation, sustained load, and full-stack HTTP validation remain open.
+
+Operator results, 2026-12-03: 1/1 integration passed in 2764 ms (3769 ms total runner). Redis stop: FAILED/3 SKIPPED in 69 ms, no POST. Warm and cold producers both recovered in the observed scenario. Real BullMQ worker completed normal job; late compensated job unchanged; exactly one POST. Injected acknowledgment loss preserved real RUNNING claim. Injected error after both writes rolled back execution and all three steps; safe 503 retained ID. Fixtures removed; all four containers running, ordinary services healthy. Accumulated baseline 674; not a fresh complete regression.
+
+## 5.2.3a — Explicit PENDING reconciliation (validated)
+
+Conservative V1 operator maintenance, not a public endpoint or background retry. Inspect a single explicit execution ID with the worker's configured database and queue, default read-only. BullMQ observer disables queue metadata updates and performs bounded EXISTS on the deterministic job key. Missing key is not proof a job was never sent. Candidates must have PENDING status, null start/end timestamps, at least one entirely untouched PENDING step, and creation/update age at least ten minutes. Unknown Redis result or any job present means no compensation. RUNNING and inconsistent records need separate review, never age-based automatic mutation. Explicit apply requires maintenance confirmation (operator must stop all API/worker producers/consumers and verify target; flags cannot prove this). Two observations one second apart, then conditional transaction against the exact parent snapshot; if the atomic worker claim wins, no step writes. If it closes, FAILED plus original pending steps SKIPPED, no replay or queue removal. Count mismatch rolls back. A late job cannot claim a closed record. Redis observation is not a distributed lock; a late job may arrive after observation. Do not apply to historical orphan until isolated tests and explicit decision. No schema/dependency changes. New 10 unit tests and 1 opt-in real PostgreSQL/Redis test; pending full operator validation. The API crash gap remains possible but has a manual terminalization path; automated recovery and RUNNING interruption handling are separate.
+
+
+Operator result, 2026-12-03: initial 10/10 reconciliation unit tests and 19/19 worker unit tests passed, but real integration failed at the first absent-job check (QUEUE_UNKNOWN instead of CANDIDATE). BullMQ v6 removed Queue.client; use Queue.getBackend().client for bounded Redis EXISTS while preserving skipMetasUpdate and strict 0/1 validation. See https://bullmq.io/news/260927/bullmq-v6-postgresql/ (Upgrading from v5). Three observer-contract unit tests exercise the v6 interface, exact key, error handling and invalid responses. No relaxation of fail-closed behavior, no schema or dependency changes. Repeat isolated integration before historical read-only inspection; do not apply to historical record yet. Validation pending.
+
+Operator results, 2026-12-03: 13/13 PENDING tests, 22/22 worker unit tests, 1/1 real PostgreSQL/Redis integration passed. Absent job read-only unchanged; explicit closure FAILED/3 SKIPPED, late claim denied, repeat unchanged; existing job/recent record preserved, real claim race and rollback verified. Accumulated baseline 688, not full fresh regression. Historical execution `cmwmhmx300000msv9poqrv745` inspected in database nexus, Redis 127.0.0.1:6379, queue nexus-workflow-executions, READ_ONLY CANDIDATE, PENDING and three PENDING steps, created/updated 2026-11-18T19:02:03.516Z, null start/end. Operator explicitly invoked apply with maintenance confirmation; CLOSED. Subsequent read-only confirmed TERMINAL/FAILED, createdAt unchanged, startedAt null, finishedAt 2026-12-03T18:49:05.374Z, updatedAt 2026-12-03T18:49:05.386Z, three SKIPPED steps. No replay performed by command. Cause of original orphan unknown. Historical total expected unchanged at 77, completed 55, failed 22, active 0; UI verification pending.
+
+## 5.2.3b — Explicit interrupted RUNNING maintenance (validated)
+
+Separate command `apps/worker/scripts/reconcile-running-execution.cjs --id ID [--apply --maintenance-confirmed]`. Default read-only; no automatic selection, no replay, no queue removal. All API producers and workers must be stopped, across all instances, before apply. The flag is an operator attestation, not proof of exclusive access. Existing PENDING command remains unchanged. Reject missing, PENDING, terminal or inconsistent records, any existing job, uncertain queue observation, or activity within ten minutes (parent and all step creation/update/start/end timestamps). Observe twice one second apart, compare metadata snapshots, re-read within a serializable PostgreSQL transaction and use conditional parent and step updates. Preserve terminal steps and existing payload/attempt evidence; mark interrupted RUNNING steps FAILED with static uncertainty diagnostic, untouched PENDING steps SKIPPED. Close execution FAILED, preserve original start, record reconciliation time as finish; interrupted execution/step duration null rather than falsely measuring idle time. No inference about actual external request outcome or compensation of third-party effects. Count mismatch or serialization error rolls back; inspect before retry. This is maintenance-only, not a distributed lease/fence: existing worker writes remain unconditional, so active workers must never coexist with RUNNING apply. No automatic recovery after API/worker crash, no guaranteed exactly-once effects; no schema/dependency change. Ten new unit tests and one opt-in PostgreSQL/Redis integration using synthetic partial states; actual process termination not tested by this fixture. Operator validation pending.
+
+Operator results, 2026-12-03: 10/10 targeted and 32/32 worker unit tests; isolated real PostgreSQL/Redis integration 1/1 passed, no omissions. Terminal steps, input and retry history preserved, unknown durations null, late claim denied; existing job/recent RUNNING preserved and real transaction rolled back execution and both step writes. Accumulated 699 tests, not fresh full regression.
+
+## 5.2.4 — Abrupt process termination integration (validated)
+
+Opt-in isolated test launches a dedicated Node child with real ExecutionEngine and PrismaExecutionStore, not the production bootstrap. A local HTTP fixture receives a POST and withholds its response. Force-terminate only that child, verify persisted partial state unchanged, then explicitly deliver the same execution ID via real BullMQ on a unique test queue. No second POST expected. The maintenance clock is injected +20 minutes on synthetic data only, to avoid waiting the real eligibility interval; check actual recent record first. Close through existing RUNNING reconciliation, preserving evidence and unknown durations, and repeat delivery to verify terminal protection. This tests actual process death and explicit redelivery, not native BullMQ stalled-job detection, process supervisor or whole-system exactly-once. Requires existing isolated PostgreSQL/Redis guards, no ordinary services or data changed. Clean up synthetic workspace and own job; unique Redis queue metadata may remain until disposable container cleanup. One additional integration expected, accumulated baseline projected 700. Full regression and smoke pending.
+
+Operator results, 2026-12-03: dedicated child process terminated after the local server received one POST and before response acknowledgment. Persisted RUNNING with SUCCESS/RUNNING/PENDING steps unchanged. Explicit real BullMQ deliveries before and after administrative reconciliation produced no additional POST. Unknown external outcome and terminal evidence retained. Initial integration passed (2036 ms test); repeated at full regression (2237 ms test). This does not establish native stalled-job recovery or exactly-once effects.
+
+## Phase 5.2 final regression and functional acceptance — 2026-12-03
+
+Operator terminal evidence: frozen lockfile install (pnpm 12.8.1), Prisma validate/generate 7.10.1, all five builds (database, engine, API, worker, web) passed. Fresh full regression: 402 engine + 190 API (18 Jest suites, including isolated PostgreSQL observability) + 62 web + 9 database + 32 worker + 5 separate reliability integrations = 700/700 tests; zero failures, cancellations or omissions reported. Increase of 52 tests from 648 at checkpoint 49bbcf3. No dependencies or migrations changed in Phase 5.2.
+
+| Isolated reliability integration | Final test duration (rounded ms) | Evidence |
+|---|---:|---|
+| Queue failure and recovery | 2553 | Redis stop: FAILED with 3 SKIPPED in 70 ms, no POST; both warm and cold producers recovered; normal job completed, late compensated delivery unchanged; injected acknowledgment loss preserved RUNNING; real rollback and safe 503 verified |
+| Atomic claim | 321 | Two PENDING snapshots, one acquired, one denied, one POST, three successful steps, terminal redelivery unchanged |
+| PENDING reconciliation | 1527 | Read-only unchanged, explicit close, late claim denied, repeat unchanged, existing/recent preserved, real claim race and rollback |
+| RUNNING reconciliation | 493 | Terminal evidence, inputs and retry history preserved, unknown duration null, existing/recent preserved, real rollback |
+| Abrupt process termination | 2237 | Real child death after one POST, partial state preserved, no additional POST after explicit BullMQ redeliveries, uncertainty retained |
+
+Tests used isolated PostgreSQL `nexus-analytics-test` (loopback 55432) and disposable Redis `nexus-reliability-redis-test` (loopback 56379, label nexus.integration=queue-failure); ordinary PostgreSQL and Redis remained healthy. Queue outage test must run first against an empty disposable Redis; other integrations run sequentially. See exact test files in apps/api/integration-tests and apps/worker/integration-tests. Do not run those fault injections against application data. Keep both test containers for later regression; recreate only the verified disposable Redis when an empty instance is required.
+
+| API Jest coverage | Phase 5.1.1 | Phase 5.2 |
+|---|---:|---:|
+| Statements | 73.37% | 73.67% |
+| Branches | 69.97% | 70.10% |
+| Functions | 75.00% | 75.89% |
+| Lines | 73.05% | 73.41% |
+| Execution module lines | 66.23% | 69.51% |
+| execution.service.ts lines | 81.66% | 84.80% |
+| execution-queue.service.ts lines | 26.66% | 20.83% |
+| bounded-execution-producer.ts lines | n/a | 100% |
+
+The standalone Node integrations exercise the queue service outside Jest coverage instrumentation; the decline in measured queue-service lines is real and not hidden. Production-only pnpm audit: no known vulnerabilities; full audit: 4 moderate glob/minimatch advisories, unchanged. API Oxlint: 0 errors/1 warning; web ESLint: 23 errors/2 warnings, exit 1, unchanged. These remain open for Phase 5.5; not a clean lint or full audit result. Git diff --check had line-ending warnings only. All results are operator-reported evidence, not independently rerun in the authoring environment.
+
+### Browser smoke and historical reconciliation
+
+Operator screenshots on 2026-12-03 show login, dashboard, historical reconciled Customer Sync Workflow FAILED with 3 SKIPPED, 0 successful/failed steps, 0 ms and static no-replay explanation. HTTP step is displayed as configured request (not sent). The terminal inspection earlier confirmed original creation and null startedAt retained; closure at 18:49:05.374 UTC. New Customer Sync Workflow execution at 19:09 UTC completed in 664 ms with 3 successful steps, 0 failed/skipped, 1 recorded HTTP attempt and 0 retries. Editor valid/saved. This is a developer smoke test, not independent user evaluation.
+
+| Seven-day UTC dashboard (Nov 27–Dec 3) | Before run | After run |
+|---|---:|---:|
+| APIs / workflows | 4 / 12 | 4 / 12 |
+| Executions | 48 | 49 |
+| Completed | 33 | 34 |
+| Failed | 15 | 15 |
+| Success rate | 68.8% | 69.4% |
+| Active | 0 | 0 |
+| Average measured duration | 631 ms | 632 ms |
+| Recorded attempts | 63 | 64 |
+| Retries | 14 | 14 |
+| Recovered steps | 6 | 6 |
+| History coverage | 49/79 (62.0%) | 50/80 (62.5%) |
+| Unavailable histories | 30 | 30 |
+
+After run: 38 executions on Dec 3, 8 steps with multiple attempts, 0 invalid/open histories, 2 failed after retry, 12 terminal failures; Customer Sync first in recent list with 6 runs and 0 failed in range. Historical closure does not change 7d creation-cohort counts. Global list projected 78 total/56 completed/22 failed/0 active, conditional on no other runs; this aggregate screen was not supplied in the final screenshot set. Verify it separately before publication; do not label projected totals as observed.
+
+### Acceptance boundaries and next phase
+
+Phase 5.2 implementation and fresh automated regression passed; core browser smoke confirmed, global list check and Git publication remain operator tasks. REL-01/02 mitigated within the selected V1 scope, not eliminated as distributed-system failure classes. PostgreSQL and Redis remain non-atomic across the enqueue boundary; no transactional outbox. A crash may still leave PENDING or RUNNING. Reconciliation is explicit administrative maintenance, not automatic scheduling, replay or active-worker-safe fencing. Stop all producers/workers before applying either command. Redis absence is not proof of no prior delivery; elapsed age is only an eligibility threshold. No global API idempotency, exactly-once external effects, stalled-job detection/supervisor testing, load benchmark or production readiness claim. Acknowledgment-loss and transaction errors were injected; actual Redis stop and process death were tested separately. Do not requeue the closed historical record. Review unknown external outcomes before a new run. Phase 5.3 next: outbound destination/SSRF policy (including DNS and IPv6), bounded response reading, auth/config and safe diagnostics. Continue thesis and manual in parallel; independent user evaluation and final release gates remain open.

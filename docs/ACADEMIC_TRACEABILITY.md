@@ -19,7 +19,8 @@ Ideas Preaprobadas y Lineamientos Generales, pp. 3–4: topic 27 API integration
 | Entregable 6 | 2026-12-02 | Conditions, retries, encrypted credentials Phase 3.7 + hotfix; 584 accumulated tests; 73b67e2 |
 | Phase 4.1 | 2026-12-03 | User terminal: 138 API tests incl 15 new analytics tests; committed in 12c19bd |
 | Phase 4.2–4.5 | 2026-12-03 | Analytics API, retry coverage, dashboard and validation; 648/648 fresh regression tests, 5/5 builds; browser and independent SQL checks; consolidated Git checkpoint 76587ae published |
-| Phase 5.1–5.1.1 | 2026-12-03 | Static audit, queue diagnostic, dependency remediation, final 648/648 tests and 5/5 builds, API coverage and browser smoke; production audit 0, full audit 4 moderate deferred; Git publication pending. See DEPENDENCY_SECURITY_VALIDATION.md |
+| Phase 5.1–5.1.1 | 2026-12-03 | Static audit, queue diagnostic, dependency remediation, final 648/648 tests and 5/5 builds, API coverage and browser smoke; production audit 0, full audit 4 moderate deferred; Git checkpoint 49bbcf3 published. See DEPENDENCY_SECURITY_VALIDATION.md |
+| Phase 5.2 | 2026-12-03 | Atomic claim, enqueue compensation, bounded producer, administrative reconciliation, five isolated reliability integrations including actual process death; 700/700 fresh tests, 5/5 builds, API coverage and core browser smoke; publication pending. See EXECUTION_RELIABILITY.md |
 
 ## Traceability: original proposal vs current snapshot
 
@@ -29,7 +30,7 @@ Ideas Preaprobadas y Lineamientos Generales, pp. 3–4: topic 27 API integration
 | API and endpoint CRUD | Present, prior functional evidence |
 | Endpoint request configuration and standalone endpoint test | Advanced request config exists at workflow node; endpoint model contains method/path/description; no standalone test route in current controller. Decide minimum implementation or transparent approved scope adjustment |
 | Visual Start/HTTP/Condition/End, data mapping, graph validation | Present, prior functional evidence |
-| Async worker, error handling, retries | Present, prior functional evidence |
+| Async worker, error handling, retries | Present; Phase 5.2 real concurrency, Redis outage, rollback, explicit reconciliation and process-death evidence. No automatic recovery or exactly-once guarantee |
 | Execution history and diagnostics | Present, prior functional evidence |
 | Encrypted API credentials | Present, Phase 3.8 later completion reported; preserve actual evidence |
 | Analytics | 4.1–4.5 technical validation complete; checkpoint 76587ae published. See OBSERVABILITY_ANALYTICS_VALIDATION.md |
@@ -37,7 +38,7 @@ Ideas Preaprobadas y Lineamientos Generales, pp. 3–4: topic 27 API integration
 | Formal workflow publication | Version schema/snapshots present, formal lifecycle not established as delivered; verify scope |
 | OpenAPI, CI, deployment | Mentioned in original proposal; no CI workflow in snapshot, no confirmed OpenAPI setup or deployed environment; verify commitments |
 | WebSockets | Conditional technology in proposal; polling implemented and documented; no automatic requirement to replace it |
-| Unit/integration/E2E/user evaluation | 648 fresh tests incl PostgreSQL integration, developer browser QA and independent SQL; root-only API E2E spec is not complete product E2E coverage; independent user evaluation evidence not supplied |
+| Unit/integration/E2E/user evaluation | 700 fresh tests incl PostgreSQL integration and five separate reliability integrations, developer browser QA and prior independent SQL; root-only API E2E spec is not complete product E2E coverage; independent user evaluation evidence not supplied |
 | User manual, technical docs, final thesis/presentation | Prior technical reports available, consolidated thesis/manual/final rubric not supplied |
 
 ## Thesis structure required by supplied ITLA guide

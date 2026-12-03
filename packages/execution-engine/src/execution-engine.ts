@@ -39,7 +39,10 @@ export class ExecutionEngine {
     if (execution.status !== 'PENDING') return;
     const executionStartedAt = new Date();
     const executionStartedMs = Date.now();
-    await this.store.markExecutionRunning(execution.id, executionStartedAt);
+    // The earlier snapshot read is not an ownership guarantee. Only the atomic claim is.
+    const claimed = await this.store.tryClaimExecution(execution.id, executionStartedAt);
+    if (claimed === false) return;
+    if (claimed !== true) throw new Error('Execution claim returned an invalid result.');
     try {
       const definition = this.parseDefinition(execution.definition);
       const nodesById = new Map(definition.nodes.map(node => [node.id, node]));

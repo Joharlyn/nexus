@@ -275,48 +275,43 @@ export class ExecutionService {
       await this.executionQueue.enqueue(
         createdExecution.id,
       );
-    } catch (caughtError) {
-      const queueError =
-        caughtError instanceof Error
-          ? caughtError.message
-          : 'Unknown queue error.';
+    } catch {
+      // A queue error is not proof that Redis rejected the job. The worker's
+      // atomic claim and this compensation compete on the same PENDING row.
+      const finishedAt = new Date();
+      try {
+        await this.prisma.$transaction(async (tx) => {
+          const changed = await tx.workflowExecution.updateMany({
+            where: {
+              id: createdExecution.id,
+              workspaceId: membership.workspaceId,
+              status: 'PENDING',
+            },
+            data: {
+              status: 'FAILED',
+              error: 'Execution could not be confirmed in the queue before processing.',
+              finishedAt,
+              durationMs: 0,
+            },
+          });
+          if (changed.count === 0) return;
+          if (changed.count !== 1) throw new Error('Invalid compensation count.');
 
-      /*
-       * Do not leave an orphan PENDING execution
-       * if Redis cannot accept the job.
-       *
-       * The status condition also prevents us from
-       * overwriting RUNNING in the unlikely event
-       * that Redis accepted the job but the client
-       * experienced a connection error afterwards.
-       */
-      await this.prisma.workflowExecution.updateMany({
-        where: {
-          id:
-            createdExecution.id,
-
-          status:
-            'PENDING',
-        },
-
-        data: {
-          status:
-            'FAILED',
-
-          error:
-            `Execution could not be queued: ${queueError}`,
-
-          finishedAt:
-            new Date(),
-
-          durationMs:
-            0,
-        },
-      });
-
-      throw new ServiceUnavailableException(
-        'Execution could not be queued. Please try again.',
-      );
+          await tx.workflowExecutionStep.updateMany({
+            where: { executionId: createdExecution.id, status: 'PENDING' },
+            data: { status: 'SKIPPED', finishedAt, durationMs: 0 },
+          });
+        });
+      } catch {
+        // The database outcome may itself be ambiguous. Never invite a blind
+        // repeat of the creation request or expose raw infrastructure errors.
+        throw new ServiceUnavailableException({
+          message: 'The execution queue outcome could not be confirmed.',
+          executionId: createdExecution.id,
+        });
+      }
+      // Return the scoped persisted resource, whether compensation won or the
+      // worker already claimed it. A late job cannot claim a FAILED record.
     }
 
     /*

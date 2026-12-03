@@ -104,26 +104,15 @@ export class PrismaExecutionStore
     };
   }
 
-  async markExecutionRunning(
+  async tryClaimExecution(
     executionId: string,
     startedAt: Date,
-  ): Promise<void> {
-    await this.prisma.workflowExecution.update({
-      where: {
-        id:
-          executionId,
-      },
-
-      data: {
-        status:
-          'RUNNING',
-
-        startedAt,
-
-        error:
-          null,
-      },
+  ): Promise<boolean> {
+    const updated = await this.prisma.workflowExecution.updateMany({
+      where: { id: executionId, status: 'PENDING' },
+      data: { status: 'RUNNING', startedAt, error: null },
     });
+    return updated.count === 1;
   }
 
   async markStepRunning(

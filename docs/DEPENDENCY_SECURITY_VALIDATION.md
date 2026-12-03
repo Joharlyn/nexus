@@ -62,3 +62,8 @@ Eight projected metric values match. After: 37 executions on Dec 3, 8 steps with
 ## Acceptance and limitations
 
 Phase 5.1.1 technical acceptance complete in the local environment with explicitly deferred development advisories and lint debt; documentation/commit/push still need operator confirmation. No claim of complete security, exploitation testing, load testing, clean-install-from-empty-store validation or production readiness. Preserve local-only access until outbound network policy, resource bounds, authentication and deployment controls are addressed. Phase 5.2 next: atomic claim, queue/database consistency, interruption/reconciliation, duplicate delivery and failure diagnostics. Do not blindly replay external side effects. Phase 5.5: remaining glob/minimatch advisories, lint and tooling; Phase 5.6 final technical validation; Phase 7 actual release/user evaluation. Continue thesis/manual in parallel.
+
+
+## Subsequent checkpoint confirmation
+
+Operator terminal confirmed Phase 5.1.1 commit `49bbcf3` (main and origin/main, clean tree) on 2026-12-03. Earlier publication-pending statements describe the report's original time. Phase 5.2 subsequent audit again reports zero known production advisories and four moderate development advisories; lint baseline unchanged. See EXECUTION_RELIABILITY.md. No general security certification.

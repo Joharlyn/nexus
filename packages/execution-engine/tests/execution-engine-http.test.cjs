@@ -13,7 +13,7 @@ function fixture(method = 'GET', config, url = 'https://example.com/items') {
     nodeLabel: node.id, sequence: i + 1, method: i === 1 ? method : null, url: i === 1 ? url : null }));
   const store = {
     findExecution: async () => ({ id: 'run', status: 'PENDING', definition, steps }),
-    markExecutionRunning: async (...args) => events.push(['running', ...args]),
+    tryClaimExecution: async (...args) => { events.push(['running', ...args]); return true; },
     markStepRunning: async (...args) => events.push(['stepRunning', ...args]),
     markStepSucceeded: async (...args) => events.push(['success', ...args]),
     markStepFailed: async (...args) => events.push(['failed', ...args]),

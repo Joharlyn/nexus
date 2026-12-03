@@ -13,7 +13,8 @@ function fixture({requestConfig=config, resolve=async()=>secret, graph, apiId='a
  const steps=definition.nodes.map((n,i)=>({id:n.id,nodeId:n.id,nodeType:n.type,nodeLabel:n.id,sequence:i+1,method:n.type==='httpRequest'?'GET':null,url:n.type==='httpRequest'?destination:null}));
  const events=[],lookups=[];
  const store={findExecution:async()=>({id:'run',status:'PENDING',definition,steps})};
- for(const name of ['markExecutionRunning','markStepRunning','markStepRequestUrl','markStepSucceeded','markStepFailed','markStepSkipped','markPendingStepsSkipped','markExecutionCompleted','markExecutionFailed','recordStepRetryAttempt']) store[name]=async(...args)=>events.push([name,...args]);
+ store.tryClaimExecution=async(...args)=>{events.push(['tryClaimExecution',...args]);return true;};
+ for(const name of ['markStepRunning','markStepRequestUrl','markStepSucceeded','markStepFailed','markStepSkipped','markPendingStepsSkipped','markExecutionCompleted','markExecutionFailed','recordStepRetryAttempt']) store[name]=async(...args)=>events.push([name,...args]);
  if(attemptPersistence) store.recordStepRetryAttempt=attemptPersistence;
  if(resolve) store.resolveCredential=async lookup=>{lookups.push(lookup);return resolve(lookup);};
  return {run:()=>new ExecutionEngine(store).run('run'),events,lookups,event:(name,id)=>events.find(e=>e[0]===name&&(id===undefined||e[1]===id)),attempts:()=>events.filter(e=>e[0]==='recordStepRetryAttempt')};

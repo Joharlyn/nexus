@@ -56,10 +56,11 @@ export interface ExecutionStore {
     executionId: string,
   ): Promise<StoredExecution | null>;
 
-  markExecutionRunning(
+  /** Atomically claim only a PENDING execution; false means no ownership was acquired. */
+  tryClaimExecution(
     executionId: string,
     startedAt: Date,
-  ): Promise<void>;
+  ): Promise<boolean>;
 
   markStepRunning(
     stepId: string,

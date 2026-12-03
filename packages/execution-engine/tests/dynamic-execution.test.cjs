@@ -15,7 +15,8 @@ function fixture(config=valid, opts={}) {
  const steps=nodes.map((n,i)=>({id:n.id,nodeId:n.id,nodeType:n.type,nodeLabel:n.id,sequence:i+1,method:i===1?'GET':i===2?'POST':null,url:i===1?'https://example.com/product':i===2?(opts.url??null):null}));
  const events=[];
  const store={findExecution:async()=>({id:'run',status:'PENDING',definition,steps})};
- for(const name of ['markExecutionRunning','markStepRunning','markStepRequestUrl','markStepSucceeded','markStepFailed','markPendingStepsSkipped','markExecutionCompleted','markExecutionFailed']) store[name]=async(...args)=>{events.push([name,...args]);};
+ store.tryClaimExecution=async(...args)=>{events.push(['tryClaimExecution',...args]);return true;};
+ for(const name of ['markStepRunning','markStepRequestUrl','markStepSucceeded','markStepFailed','markPendingStepsSkipped','markExecutionCompleted','markExecutionFailed']) store[name]=async(...args)=>{events.push([name,...args]);};
  return {engine:new ExecutionEngine(store),events,definition};
 }
 const find=(events,name,id)=>events.find(e=>e[0]===name&&(id===undefined||e[1]===id));
