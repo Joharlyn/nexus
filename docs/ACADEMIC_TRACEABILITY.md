@@ -1,0 +1,63 @@
+# Nexus — Academic traceability and release gaps
+
+2026-12-03. Evidence inventory and proposed release checklist, not a newly approved scope or finished thesis.
+
+## Institutional requirements
+
+Ideas Preaprobadas y Lineamientos Generales, pp. 3–4: topic 27 API integration/orchestration; solve real problem or improve technology, at least three interacting modules, modern intuitive UI/UX, modern technology, complete technical documentation/diagrams/user manual, evidence of unit/integration/user tests, scalable architecture. Nexus uses API Registry, Workflow, Execution and Observability as main interacting domains, plus Identity and Credentials. Architecture and code support the integration/scalability foundation; user validation and release readiness still require evidence.
+
+## Submitted evidence
+
+| Source | Date | Evidence / checkpoint |
+|---|---|---|
+| Propuesta Inicial | September 2026 | REST scope, objectives, architecture, plan, testing and thesis commitment |
+| Avance 1 | 2026-10-02 | Foundation, environment, initial modules, roadmap |
+| Avance 2 | 2026-10-15 | Auth, workspace, API registry, 5 API tests |
+| Avance 3 | 2026-11-11 | CRUD APIs/endpoints, PostgreSQL, 17 API tests |
+| Entregable 4 | 2026-11-18 | Visual workflows, graph validation, async worker, history; 49 API tests |
+| Entregable 5 | 2026-11-25 | HTTP advanced, polling, dynamic references; 223 engine/API tests; fc8b6d2 |
+| Entregable 6 | 2026-12-02 | Conditions, retries, encrypted credentials Phase 3.7 + hotfix; 584 accumulated tests; 73b67e2 |
+| Phase 4.1 | 2026-12-03 | User terminal: 138 API tests incl 15 new analytics tests; uncommitted |
+
+## Traceability: original proposal vs current snapshot
+
+| Commitment | Status / next action |
+|---|---|
+| Register/login, protected access | Backend and login present; dedicated registration UI not present; review expected UX |
+| API and endpoint CRUD | Present, prior functional evidence |
+| Endpoint request configuration and standalone endpoint test | Advanced request config exists at workflow node; endpoint model contains method/path/description; no standalone test route in current controller. Decide minimum implementation or transparent approved scope adjustment |
+| Visual Start/HTTP/Condition/End, data mapping, graph validation | Present, prior functional evidence |
+| Async worker, error handling, retries | Present, prior functional evidence |
+| Execution history and diagnostics | Present, prior functional evidence |
+| Encrypted API credentials | Present, Phase 3.8 later completion reported; preserve actual evidence |
+| Analytics | 4.1 pure contract complete; 4.2–4.5 pending |
+| Responsive attractive UI/UX | Final visual refinement still to plan; do not conflate functional placeholder with completion |
+| Formal workflow publication | Version schema/snapshots present, formal lifecycle not established as delivered; verify scope |
+| OpenAPI, CI, deployment | Mentioned in original proposal; no CI workflow in snapshot, no confirmed OpenAPI setup or deployed environment; verify commitments |
+| WebSockets | Conditional technology in proposal; polling implemented and documented; no automatic requirement to replace it |
+| Unit/integration/E2E/user evaluation | Extensive historical automation; root-only API E2E spec is not complete product E2E coverage; user evaluation evidence not supplied |
+| User manual, technical docs, final thesis/presentation | Prior technical reports available, consolidated thesis/manual/final rubric not supplied |
+
+## Thesis structure required by supplied ITLA guide
+
+The provided PDF is a 15-page excerpt: cover plus printed pages 7–20 of 30. Do not claim full institutional guide coverage. Visible sections:
+
+- Preliminary material: cover, topic/title, contents, table/figure indexes where needed, acknowledgments, dedication, summary/abstract.
+- Chapter I: general research framework; introduction, justification, problem, scope/limits, general and specific objectives, variables/indicators.
+- Chapter II: theoretical foundations; national/international antecedents, literature, organizational/situational description if needed, conceptual/contextual framework.
+- Chapter III: methodology; type/approach, limits/location, population/sample, methods, techniques/instruments, inclusion/exclusion, ethics.
+- Chapter IV: results and solution; results description, proposal description/justification/objectives, configuration/modeling, technical, legal (patents/licenses), organizational, economic/financial (initial investment, funding, projected cash flow, NPV/VAN, IRR/TIR, break-even).
+- Conclusions, recommendations, bibliographic references, appendices/annexes.
+
+Visible format: letter paper, 1-inch digital margins, Times New Roman 12, double spacing except tables/figures, left alignment, first-line indentation, APA-style headings and references; lower-case Roman preliminary page numbering and Arabic body numbering; abstract 150–200 words and suggested five/six keywords. Guide recommends at least 20 references with 60% published within five years; antecedents guidance calls for three national and three international works or the stated alternatives. Check full guide/advisor requirements before final formatting. Do not invent survey data, financial results, citations or approvals.
+
+## Proposed release gates (not historical commitments or phase numbers)
+
+1. Finish Analytics 4.2–4.5 according to contract, consolidate validation evidence and checkpoint.
+2. Compare proposal vs implemented scope, close or explicitly document approved deviations; review final UI/UX and direct endpoint testing, registration experience, version lifecycle and deployment requirements before expanding.
+3. Validate full system (real PostgreSQL, Redis, worker, frontend; end-to-end flows, regression, access control, synthetic secrets, user evaluation). Review production security limits: SSRF/egress, TLS, key provisioning, token storage, logging, queue/recovery, dependency and performance review. Do not claim production-ready solely from passing tests.
+4. Finish thesis, technical documentation, reproducible setup, user manual, presentation/demo and final release evidence; confirm advisor rubric and full guide. Keep academic progress in parallel, not only after coding.
+
+## Evidence still to obtain when needed
+
+Safe .env.example templates; original raw Phase 3.8 functional evidence; current consolidated thesis draft (if any); complete institutional guide (missing pages), exact final assignment/rubric and advisor feedback (if any); user evaluation data and instrument; deployment and security validation evidence. None is a blocker for beginning Phase 4.2 against unchanged source.

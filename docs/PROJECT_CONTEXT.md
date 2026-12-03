@@ -1,0 +1,36 @@
+# Nexus — Project context
+
+Baseline: 2026-12-03 · `main` · committed HEAD `73b67e2` + untracked Phase 4.1 files.
+
+This is a continuity record, not a production certification or a replacement for the original roadmap or institutional documents. Code assertions are based on the supplied snapshot; historical test results are reported evidence, not fresh executions.
+
+## Mission and scope
+
+Nexus is a web platform for software professionals to centralize REST API registration, build visual integration workflows, execute them asynchronously and observe their results, states, timings and failures. The core loop is Design → Execute → Observe. Initial scope: HTTP/HTTPS REST and JSON. SOAP, GraphQL, gRPC, mobile apps, arbitrary code execution, large connector catalogs, full API gateway/load balancing, infrastructure orchestration and multi-region deployment are outside the initial scope. Source: Propuesta Inicial, pp. 2–3.
+
+The ITLA project has two parallel deliverables: working application and Trabajo de Grado. Avoid adding features merely to satisfy a module count; document real capabilities and actual limitations. ITLA preapproved topic 27 is Plataforma de Integración y Orquestación de APIs (Ideas Preaprobadas, p. 3).
+
+## Architecture
+
+pnpm workspace monorepo. `apps/web`: Next.js 16.3.8, React 19, Tailwind, React Flow. `apps/api`: modular NestJS 12, JWT guards, Prisma 7.10. `apps/worker`: independent TypeScript BullMQ consumer. `packages/database`: generated Prisma client and data access. `packages/execution-engine`: shared graph, HTTP, context, conditional, retry and credential logic. PostgreSQL is authoritative for persisted executions; Redis/BullMQ transports jobs. The API creates a PENDING execution, snapshots the graph, creates steps and queues the execution ID. Worker processes it and updates database. Frontend uses polling, not WebSockets. Preserve asynchronous separation and backward compatibility.
+
+Backend modules: Identity, Workspace, API Registry, Workflow, Execution, Credentials, Observability, Prisma. Frontend: /login, /dashboard, /apis, /apis/[id], /credentials, /workflows, /workflows/[id], /executions, /executions/[id], /settings, root redirect. Settings is a placeholder; do not advertise it as complete workspace administration. Registration is available via backend; no dedicated /register page in this snapshot.
+
+Prisma schema: User, Workspace, WorkspaceMember, Api, ApiEndpoint, Credential, Workflow, WorkflowVersion, WorkflowExecution, WorkflowExecutionStep (10 models, six migrations). Retry histories are nullable JSON in WorkflowExecutionStep.retryAttempts, not a separate attempts table. WorkflowExecution has nullable workflow/version relations with SetNull; surviving executions remain visible in analytics after workflow removal. Version foundation is not equivalent to formal publication/version management.
+
+## Invariants
+
+- Resolve workspace server-side from authenticated user and existing membership policy; never trust a client workspace ID. Current single-workspace policy uses findFirst; do not add workspace selection incidentally.
+- JWT 15-minute expiration; access token storage is a known frontend security trade-off. Preserve existing guard patterns.
+- Graph has one Start, valid references, valid terminal paths and no cycles. Save and Validate before Run. Execution snapshots preserve historical definitions.
+- Dynamic references are opt-in, limited to ancestor outputs, preserve JSON types where appropriate; no arbitrary expressions. Inactive branches produce no outputs or HTTP attempts. Conditions use strict typed evaluation; invalid types/missing properties fail rather than choose FALSE.
+- HTTP retries belong to steps; default one attempt, GET only for automated retries in V1; bounded backoff and recorded attempts. Do not invent attempts for legacy rows.
+- Credentials: API key, Bearer, Basic; AES-256-GCM envelope, key external to database, scope tied to API/workspace/origin. OWNER required for credential CRUD/authenticated execution, API deletion and base URL changes. Secret references are static; worker checks access before each attempt. No secret logging or secret-bearing analytics projections. Existing safeguards are not full SSRF/egress or DLP controls. See all CREDENTIAL_*.md documents.
+
+## Working method
+
+Use incremental vertical slices with an explanation of purpose, affected files, design decisions and validation. Review actual source before changes. Deliver controlled .cjs scripts when implementing, prefer idempotent application and fail safely when baseline differs. Do not overwrite unrelated local changes. Validate targeted tests, regression suites, relevant builds and functional scenarios. Report what was actually run and what was only inspected. Keep documents updated, use synthetic secrets, and checkpoint at verified milestones. Preserve the historic docs/ROADMAP.md until an explicit update is reviewed.
+
+## References
+
+Local repository: docs/ROADMAP.md (historical planning), docs/OBSERVABILITY_ANALYTICS_DESIGN.md (current analytics contract and proposed sequence), docs/CREDENTIAL_*.md (security design and limitations). Academic sources: Propuesta Inicial and Avances/Entregables 1–6; Guía General del Trabajo de Grado (supplied excerpt); Ideas Preaprobadas y Lineamientos Generales. See ACADEMIC_TRACEABILITY.md and SESSION_HANDOFF.md for evidence and open decisions.
