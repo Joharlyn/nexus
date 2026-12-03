@@ -73,6 +73,12 @@ export interface ExecutionStore {
     update: StepFailureUpdate,
   ): Promise<void>;
 
+  markStepSkipped(
+    stepId: string,
+    finishedAt: Date,
+    reason: 'CONDITION_BRANCH_NOT_SELECTED',
+  ): Promise<void>;
+
   markPendingStepsSkipped(
     executionId: string,
     finishedAt: Date,

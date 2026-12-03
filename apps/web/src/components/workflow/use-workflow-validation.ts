@@ -16,7 +16,8 @@ export type WorkflowValidationIssue = {
     | 'MISSING_END'
     | 'UNREACHABLE_NODE'
     | 'NO_PATH_TO_END'
-    | 'CYCLE_DETECTED';
+    | 'CYCLE_DETECTED'
+    | 'INVALID_CONDITIONAL_GRAPH';
 
   message: string;
   nodeId?: string;

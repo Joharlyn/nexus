@@ -117,6 +117,22 @@ export function NodePalette({
         <button
           type="button"
           draggable
+          onDragStart={(event) => handleDragStart(event, 'condition')}
+          onClick={() => onAddNode('condition')}
+          className="group w-full rounded-xl border border-zinc-800 bg-black p-3 text-left transition hover:border-amber-900 hover:bg-zinc-900"
+        >
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-900 bg-amber-950/50 text-xs font-semibold text-amber-300">IF</div>
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-zinc-200">Condition</p>
+              <p className="mt-0.5 text-xs text-zinc-600">Choose TRUE or FALSE</p>
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          draggable
           onDragStart={(event) =>
             handleDragStart(
               event,

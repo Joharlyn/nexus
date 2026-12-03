@@ -5,10 +5,14 @@ import { normalizeHttpRequestConfig } from './http-request-config';
 import { buildHttpRequestOptions } from './http-request-options';
 import { buildDynamicHttpRequestOptions } from './dynamic-http-options';
 import { buildDynamicHttpRequestUrl } from './dynamic-http-url';
+import { evaluateCondition } from './condition-evaluator';
+import { validateConditionalGraph } from './conditional-graph';
+import { ConditionalExecutionPlan } from './conditional-execution-plan';
+import type { ConditionBranch } from './condition-config';
 
 type SnapshotNode = { id: string; type: string; data: JsonObject };
-type SnapshotDefinition = { nodes: SnapshotNode[]; edges: { source: string; target: string }[] };
-type StepResult = { output: JsonValue; statusCode: number | null };
+type SnapshotDefinition = { nodes: SnapshotNode[]; edges: { source: string; target: string; sourceHandle?: string | null }[] };
+type StepResult = { output: JsonValue; statusCode: number | null; branch?: ConditionBranch };
 
 export class ExecutionNotFoundError extends Error {
   constructor(executionId: string) {
@@ -39,10 +43,23 @@ export class ExecutionEngine {
       const nodesById = new Map(definition.nodes.map(node => [node.id, node]));
       const context = new ExecutionContext(definition);
       const resolver = new DataReferenceResolver(context);
+      // Legacy snapshots retain their existing traversal and input semantics.
+      const hasConditions = definition.nodes.some(node => node.type === 'condition');
+      let plan: ConditionalExecutionPlan | undefined;
+      if (hasConditions) {
+        validateConditionalGraph(definition);
+        plan = new ConditionalExecutionPlan(definition, execution.steps);
+      }
       for (const step of execution.steps) {
         const node = nodesById.get(step.nodeId);
         if (!node) throw new StepExecutionError(`Execution step ${step.nodeId} does not exist in the workflow snapshot.`);
-        const input = context.buildStepInput(step.nodeId);
+        const activeSources = plan?.activeSources(step.nodeId);
+        if (plan && node.type !== 'start' && activeSources!.size === 0) {
+          await this.store.markStepSkipped(step.id, new Date(), 'CONDITION_BRANCH_NOT_SELECTED');
+          plan.skip(step.nodeId);
+          continue;
+        }
+        const input = context.buildStepInput(step.nodeId, activeSources);
         const stepStartedAt = new Date();
         const stepStartedMs = Date.now();
         await this.store.markStepRunning(step.id, stepStartedAt, input);
@@ -53,6 +70,7 @@ export class ExecutionEngine {
             finishedAt: new Date(), durationMs: Date.now() - stepStartedMs,
           });
           context.recordOutput(step.nodeId, result.output);
+          plan?.succeed(step.nodeId, result.branch);
         } catch (caughtError) {
           const error = this.toStepExecutionError(caughtError);
           await this.store.markStepFailed(step.id, {
@@ -81,6 +99,10 @@ export class ExecutionEngine {
     switch (node.type) {
       case 'start': return { statusCode: null, output: { started: true, nodeId: node.id } };
       case 'httpRequest': return this.executeHttpRequest(node, step, resolver);
+      case 'condition': {
+        const output = evaluateCondition(node.data.conditionConfig, node.id, resolver);
+        return { statusCode: null, output, branch: output.branch };
+      }
       case 'end': return { statusCode: null, output: { completed: true, nodeId: node.id, input } };
       default: throw new StepExecutionError(`Unsupported execution node type: ${node.type}.`);
     }
@@ -151,7 +173,10 @@ export class ExecutionEngine {
       if (!this.isRecord(edge) || typeof edge.source !== 'string' || typeof edge.target !== 'string') {
         throw new StepExecutionError(`Execution edge at index ${index} is invalid.`);
       }
-      return { source: edge.source, target: edge.target };
+      if (edge.sourceHandle !== undefined && edge.sourceHandle !== null && typeof edge.sourceHandle !== 'string') {
+        throw new StepExecutionError(`Execution edge at index ${index} has an invalid sourceHandle.`);
+      }
+      return { source: edge.source, target: edge.target, sourceHandle: edge.sourceHandle };
     });
     return { nodes, edges };
   }

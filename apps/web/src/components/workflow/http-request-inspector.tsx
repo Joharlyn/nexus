@@ -86,7 +86,8 @@ function ReferencePicker({ sources }: { sources: Node[] }) {
           <select className={field} value={source ? sourceId : ''} onChange={event => {
             const id = event.target.value;
             setSourceId(id);
-            setSuffix(sources.find(item => item.id === id)?.type === 'httpRequest' ? '.body' : '');
+            const type = sources.find(item => item.id === id)?.type;
+            setSuffix(type === 'httpRequest' ? '.body' : type === 'condition' ? '.result' : '');
             setCopyStatus('');
           }}>
             <option value="">Select an ancestor node</option>
@@ -99,7 +100,7 @@ function ReferencePicker({ sources }: { sources: Node[] }) {
             <input className={`${field} font-mono`} value={suffix} onChange={event => { setSuffix(event.target.value); setCopyStatus(''); }} placeholder=".body.id" spellCheck={false} />
           </label>
           <div className="flex flex-wrap gap-2">
-            {(source.type === 'httpRequest' ? ['', '.body', '.statusCode', '.body.id', '.body.products[0]'] : ['', '.nodeId']).map(value =>
+            {(source.type === 'httpRequest' ? ['', '.body', '.statusCode', '.body.id', '.body.products[0]'] : source.type === 'condition' ? ['', '.result', '.branch', '.operator'] : ['', '.nodeId']).map(value =>
               <button type="button" key={value} className={secondary} onClick={() => { setSuffix(value); setCopyStatus(''); }}>{value || 'Entire output'}</button>)}
           </div>
           {error ? <p role="alert" className="text-xs text-amber-300">{error}</p> : <>

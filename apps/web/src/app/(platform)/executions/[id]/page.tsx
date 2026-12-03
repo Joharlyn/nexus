@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useExecutionPolling } from '../../../../components/execution/use-execution-polling';
+import { branchTargets, getSkipExplanation, readConditionDecision, summarizeControlFlow } from '../../../../components/execution/condition-observability';
 
 type ExecutionStatus =
   | 'PENDING'
@@ -222,6 +223,9 @@ function getNodeLabel(
     case 'httpRequest':
       return 'HTTP Request';
 
+    case 'condition':
+      return 'Condition';
+
     default:
       return step.nodeType;
   }
@@ -236,6 +240,9 @@ function getNodeTypeLabel(
 
     case 'httpRequest':
       return 'HTTP Request';
+
+    case 'condition':
+      return 'Condition';
 
     case 'end':
       return 'Terminal';
@@ -324,6 +331,9 @@ export default function ExecutionDetailPage() {
         'FAILED',
     ).length;
 
+  const controlFlow = summarizeControlFlow(execution.steps);
+  const hasConditions = execution.steps.some(step => step.nodeType === 'condition');
+
   return (
     <div className="max-w-6xl">
       {(refreshError || execution.status === 'PENDING' || execution.status === 'RUNNING') && (
@@ -395,7 +405,7 @@ export default function ExecutionDetailPage() {
         </div>
       </div>
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <SummaryCard
           label="Duration"
           value={formatDuration(
@@ -417,7 +427,16 @@ export default function ExecutionDetailPage() {
           label="Failed"
           value={`${failedSteps}`}
         />
+        <SummaryCard label="Skipped" value={`${controlFlow.skippedCount}`} />
       </div>
+
+      {hasConditions && (
+        <section className="mt-6 rounded-2xl border border-zinc-800 bg-zinc-950 p-5">
+          <h2 className="text-sm font-semibold text-amber-300">Control flow</h2>
+          <p className="mt-2 text-sm text-zinc-400">{controlFlow.trueCount + controlFlow.falseCount} recorded decisions · {controlFlow.trueCount} TRUE · {controlFlow.falseCount} FALSE · {controlFlow.branchSkippedCount} skipped by branch selection</p>
+          <p className="mt-2 text-xs text-zinc-500">A FALSE decision is successful evaluation, not a failed step. Counts update as the execution progresses.</p>
+        </section>
+      )}
 
       {execution.error && (
         <div className="mt-6 rounded-2xl border border-red-900/50 bg-red-950/20 px-5 py-4">
@@ -449,6 +468,7 @@ export default function ExecutionDetailPage() {
               <ExecutionStepCard
                 key={step.id}
                 step={step}
+                execution={execution}
               />
             ),
           )}
@@ -547,9 +567,15 @@ export default function ExecutionDetailPage() {
 
 function ExecutionStepCard({
   step,
+  execution,
 }: {
   step: ExecutionStep;
+  execution: ExecutionDetail;
 }) {
+  const decision = readConditionDecision(step);
+  const skipExplanation = getSkipExplanation(step, execution.status);
+  const selectedTargets = decision ? branchTargets(execution.definition, execution.steps, step.nodeId, decision.branch) : [];
+  const inactiveTargets = decision ? branchTargets(execution.definition, execution.steps, step.nodeId, decision.branch === 'true' ? 'false' : 'true') : [];
   const styles =
     getStepStatusStyles(
       step.status,
@@ -588,6 +614,7 @@ function ExecutionStepCard({
 
             {step.url && (
               <p className="mt-2 break-all font-mono text-xs text-zinc-500">
+                {step.status === 'SKIPPED' && <span className="mr-2 text-zinc-400">Configured request (not sent):</span>}
                 {step.method && (
                   <span className="mr-2 text-zinc-300">
                     {
@@ -638,6 +665,24 @@ function ExecutionStepCard({
           </div>
         </div>
       </div>
+
+      {decision && (
+        <div className="border-t border-zinc-800 bg-amber-950/10 px-6 py-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm font-medium text-zinc-200">Condition evaluated</p>
+            <span className={`rounded-md border px-2 py-1 text-xs font-semibold ${decision.result ? 'border-emerald-900 text-emerald-300' : 'border-rose-900 text-rose-300'}`}>{decision.branch.toUpperCase()}</span>
+            <span className="text-xs text-zinc-400">{decision.operatorLabel}</span>
+          </div>
+          <p className="mt-2 break-all text-sm text-zinc-300">Selected output: {decision.branch.toUpperCase()}{selectedTargets.length > 0 ? ` → ${selectedTargets.join(', ')}` : ''}</p>
+          <p className="mt-1 break-all text-xs text-zinc-500">Inactive output: {decision.result ? 'FALSE' : 'TRUE'}{inactiveTargets.length > 0 ? ` → ${inactiveTargets.join(', ')}` : ''}. A target may still run through another active connection.</p>
+        </div>
+      )}
+      {step.nodeType === 'condition' && step.status === 'SUCCESS' && !decision && (
+        <p className="border-t border-zinc-800 px-6 py-4 text-sm text-zinc-400">No valid recorded decision available.</p>
+      )}
+      {skipExplanation && (
+        <p className="border-t border-zinc-800 bg-zinc-900/30 px-6 py-4 text-sm text-zinc-400">{skipExplanation}</p>
+      )}
 
       {step.error && (
         <div className="border-t border-red-950 bg-red-950/20 px-6 py-4">

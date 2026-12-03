@@ -582,6 +582,10 @@ export class ExecutionService {
       );
     }
 
+    if (!['start', 'httpRequest', 'condition', 'end'].includes(value.type)) {
+      throw new BadRequestException(`Unsupported workflow node type: ${value.type}.`);
+    }
+
     const x =
       value.position.x;
 
@@ -641,6 +645,10 @@ export class ExecutionService {
       throw new BadRequestException(
         `Workflow edge at index ${index} is invalid.`,
       );
+    }
+
+    if (value.sourceHandle != null && typeof value.sourceHandle !== 'string') {
+      throw new BadRequestException(`Workflow edge ${value.id} has an invalid sourceHandle.`);
     }
 
     return {

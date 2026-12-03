@@ -1,9 +1,12 @@
+import { ConditionalGraphError, validateConditionalGraph } from '@nexus/execution-engine';
+
 export type WorkflowValidationIssueCode =
   | 'MISSING_START'
   | 'MISSING_END'
   | 'UNREACHABLE_NODE'
   | 'NO_PATH_TO_END'
-  | 'CYCLE_DETECTED';
+  | 'CYCLE_DETECTED'
+  | 'INVALID_CONDITIONAL_GRAPH';
 
 export type WorkflowValidationIssue = {
   code: WorkflowValidationIssueCode;
@@ -19,12 +22,14 @@ export type WorkflowValidationResult = {
 type ValidationNode = {
   id: string;
   type: string;
+  data?: unknown;
 };
 
 type ValidationEdge = {
   id: string;
   source: string;
   target: string;
+  sourceHandle?: string | null;
 };
 
 export function validateWorkflowGraph(
@@ -207,6 +212,17 @@ export function validateWorkflowGraph(
       message:
         'The workflow contains a cycle. Cycles are not supported in the current Nexus workflow model.',
     });
+  }
+
+  // Preserve existing structural diagnostics. Only inspect conditional rules
+  // once the general graph is valid, using the same validator as the worker.
+  if (issues.length === 0) {
+    try {
+      validateConditionalGraph({ nodes, edges });
+    } catch (error) {
+      if (!(error instanceof ConditionalGraphError)) throw error;
+      issues.push({ code: 'INVALID_CONDITIONAL_GRAPH', message: error.message });
+    }
   }
 
   return {

@@ -9,6 +9,9 @@ import {
 import { Prisma } from '@nexus/database';
 import {
   HttpRequestConfigError,
+  ConditionConfigError,
+  normalizeConditionConfig,
+  type ConditionConfig,
   normalizeHttpRequestConfig,
   ExecutionContext,
   validateHttpRequestForExecution,
@@ -63,10 +66,18 @@ type NormalizedHttpRequestNode = {
   };
 };
 
+type NormalizedConditionNode = {
+  id: string;
+  type: 'condition';
+  position: WorkflowPosition;
+  data: { label: string; conditionConfig?: ConditionConfig };
+};
+
 type NormalizedWorkflowNode =
   | NormalizedStartNode
   | NormalizedEndNode
-  | NormalizedHttpRequestNode;
+  | NormalizedHttpRequestNode
+  | NormalizedConditionNode;
 
 type NormalizedWorkflowEdge = {
   id: string;
@@ -639,6 +650,7 @@ export class WorkflowService {
     if (
       type !== 'start' &&
       type !== 'httpRequest' &&
+      type !== 'condition' &&
       type !== 'end'
     ) {
       throw new BadRequestException(
@@ -704,6 +716,29 @@ export class WorkflowService {
             data.label.trim().length > 0
               ? data.label.trim()
               : 'End',
+        },
+      };
+    }
+
+    if (type === 'condition') {
+      // Unconfigured nodes may be saved as drafts. Supplied configs must be valid.
+      let conditionConfig: ConditionConfig | undefined;
+      if (data.conditionConfig !== undefined) {
+        try {
+          conditionConfig = normalizeConditionConfig(data.conditionConfig);
+        } catch (error) {
+          if (error instanceof ConditionConfigError) {
+            throw new BadRequestException(`Condition node ${id}: ${error.message}`);
+          }
+          throw error;
+        }
+      }
+      return {
+        id: id.trim(), type: 'condition', position: { x, y },
+        data: {
+          label: typeof data.label === 'string' && data.label.trim()
+            ? data.label.trim() : 'Condition',
+          ...(conditionConfig !== undefined && { conditionConfig }),
         },
       };
     }
@@ -822,6 +857,10 @@ export class WorkflowService {
       throw new BadRequestException(
         `Workflow edge ${id} must have a valid target.`,
       );
+    }
+
+    if (value.sourceHandle != null && typeof value.sourceHandle !== 'string') {
+      throw new BadRequestException(`Workflow edge ${id} has an invalid sourceHandle.`);
     }
 
     return {

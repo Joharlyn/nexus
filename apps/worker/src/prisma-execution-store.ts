@@ -195,6 +195,18 @@ export class PrismaExecutionStore
     });
   }
 
+  async markStepSkipped(
+    stepId: string,
+    finishedAt: Date,
+    reason: 'CONDITION_BRANCH_NOT_SELECTED',
+  ): Promise<void> {
+    // A normal branch omission is not an error and never produces a context output.
+    await this.prisma.workflowExecutionStep.update({
+      where: { id: stepId },
+      data: { status: 'SKIPPED', finishedAt, durationMs: 0, error: null, output: { reason } },
+    });
+  }
+
   async markPendingStepsSkipped(
     executionId: string,
     finishedAt: Date,

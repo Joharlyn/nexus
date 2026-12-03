@@ -11,6 +11,7 @@ export type HttpMethod =
 export type NexusNodeType =
   | 'start'
   | 'httpRequest'
+  | 'condition'
   | 'end';
 
 export type StartNodeData = {
@@ -37,6 +38,7 @@ export function isNexusNodeType(
   return (
     value === 'start' ||
     value === 'httpRequest' ||
+    value === 'condition' ||
     value === 'end'
   );
 }

@@ -99,11 +99,11 @@ export class ExecutionContext {
   }
 
   /** Retains the existing sourceOutputs shape: immediate predecessors only. */
-  buildStepInput(nodeId: string): JsonObject {
+  buildStepInput(nodeId: string, activeSources?: ReadonlySet<string>): JsonObject {
     this.assertNode(nodeId);
     const entries: [string, JsonValue][] = [];
     for (const source of this.incoming.get(nodeId)!) {
-      if (this.outputs.has(source)) entries.push([source, this.getRecordedOutput(source)]);
+      if ((!activeSources || activeSources.has(source)) && this.outputs.has(source)) entries.push([source, this.getRecordedOutput(source)]);
     }
     // Object.fromEntries defines own data properties, including __proto__ safely.
     return { sourceOutputs: Object.fromEntries(entries) };

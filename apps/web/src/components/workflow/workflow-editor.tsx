@@ -21,13 +21,15 @@ import { DragEvent, useCallback, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { EndNode } from './end-node';
+import { ConditionNode } from './condition-node';
+import { ConditionInspector } from './condition-inspector';
 import { HttpRequestNode } from './http-request-node';
 import { NodePalette } from './node-palette';
 import { StartNode } from './start-node';
 import { isNexusNodeType, NEXUS_NODE_MIME, NexusNodeType } from './workflow-node-types';
 import { WorkflowInspector } from './workflow-inspector';
 import { HttpRequestInspector } from './http-request-inspector';
-import type { HttpRequestConfig } from '@nexus/execution-engine';
+import type { ConditionConfig, HttpRequestConfig } from '@nexus/execution-engine';
 import { WorkflowEditorToolbar } from './workflow-editor-toolbar';
 import { WorkflowValidationPanel } from './workflow-validation-panel';
 import { useWorkflowPersistence } from './use-workflow-persistence';
@@ -45,6 +47,7 @@ type WorkflowEditorProps = {
 const nodeTypes: NodeTypes = {
   start: StartNode,
   httpRequest: HttpRequestNode,
+  condition: ConditionNode,
   end: EndNode,
 };
 
@@ -59,6 +62,16 @@ export function WorkflowEditor({
   const [edges, setEdges, applyEdgeChanges] = useEdgesState(initialEdges);
   const [reactFlowInstance, setReactFlowInstance] = useState<ReactFlowInstance | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [connectionError, setConnectionError] = useState('');
+  // Visual labels are derived from persisted handles, not stored as graph metadata.
+  const displayEdges = useMemo(() => edges.map(edge => {
+    if (edge.sourceHandle !== 'true' && edge.sourceHandle !== 'false') return edge;
+    const active = edge.sourceHandle === 'true';
+    const color = active ? '#34d399' : '#fb7185';
+    return { ...edge, label: active ? 'TRUE' : 'FALSE', style: { ...edge.style, stroke: color },
+      labelStyle: { fill: color, fontWeight: 600, fontSize: 10 },
+      labelBgStyle: { fill: '#09090b', fillOpacity: 0.95 } };
+  }), [edges]);
 
   const handleUnauthorized = useCallback(() => {
     localStorage.removeItem('nexus_access_token');
@@ -189,6 +202,7 @@ export function WorkflowEditor({
       case 'start': data = { label: 'Start' }; break;
       case 'end': data = { label: 'End' }; break;
       case 'httpRequest': data = { label: 'HTTP Request', apiId: '', endpointId: '' }; break;
+      case 'condition': data = { label: 'Condition' }; break;
     }
     const newNode: Node = { id, type, position: position ?? fallbackPosition, data };
     setNodes((currentNodes) => [...currentNodes, newNode]);
@@ -214,9 +228,23 @@ export function WorkflowEditor({
     const sourceNode = nodes.find((node) => node.id === connection.source);
     const targetNode = nodes.find((node) => node.id === connection.target);
     if (!sourceNode || !targetNode || sourceNode.type === 'end' || targetNode.type === 'start') return;
+    if (sourceNode.type === 'condition') {
+      if (connection.sourceHandle !== 'true' && connection.sourceHandle !== 'false') {
+        setConnectionError('Select the TRUE or FALSE output of the Condition.'); return;
+      }
+      if (edges.some(edge => edge.source === connection.source && edge.sourceHandle === connection.sourceHandle)) {
+        setConnectionError('Each Condition output accepts one connection. Remove the existing edge first.'); return;
+      }
+      if (edges.some(edge => edge.source === connection.source && edge.target === connection.target)) {
+        setConnectionError('TRUE and FALSE must have different immediate targets. They may converge later.'); return;
+      }
+    } else if (connection.sourceHandle === 'true' || connection.sourceHandle === 'false') {
+      setConnectionError('Only Condition nodes can use TRUE and FALSE outputs.'); return;
+    }
+    setConnectionError('');
     setEdges((currentEdges) => addEdge({ ...connection, type: 'smoothstep' }, currentEdges));
     markGraphDirty();
-  }, [markGraphDirty, nodes, setEdges]);
+  }, [edges, markGraphDirty, nodes, setEdges]);
 
   const handleDragOver = useCallback((event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -285,6 +313,13 @@ export function WorkflowEditor({
     markGraphDirty();
   }, [markGraphDirty, setNodes]);
 
+  const handleConditionChange = useCallback((nodeId: string, label: string, conditionConfig: ConditionConfig) => {
+    setNodes(current => current.map(node => node.id === nodeId && node.type === 'condition'
+      ? { ...node, data: { ...node.data, label, conditionConfig } }
+      : node));
+    markGraphDirty();
+  }, [markGraphDirty, setNodes]);
+
   const isEmpty = nodes.length === 0;
 
   return (
@@ -317,7 +352,7 @@ export function WorkflowEditor({
             )}
             <ReactFlow
               nodes={nodes}
-              edges={edges}
+              edges={displayEdges}
               nodeTypes={nodeTypes}
               onInit={setReactFlowInstance}
               onNodesChange={handleNodesChange}
@@ -337,6 +372,9 @@ export function WorkflowEditor({
           </div>
           <div className="w-[320px] min-w-0 shrink-0 overflow-y-auto border-l border-zinc-800 bg-zinc-950">
             <div className="[&>*]:w-full [&>*]:min-w-0 [&>*]:border-l-0">
+              {selectedNode?.type === 'condition' ? (
+                <ConditionInspector key={selectedNode.id} node={selectedNode} nodes={nodes} edges={edges} onChange={handleConditionChange} />
+              ) : (
               <WorkflowInspector
                 selectedNode={selectedNode}
                 apis={apis}
@@ -347,6 +385,7 @@ export function WorkflowEditor({
                 onApiChange={handleApiChange}
                 onEndpointChange={handleEndpointChange}
               />
+              )}
             </div>
             {selectedNode?.type === 'httpRequest' && (
               <HttpRequestInspector key={selectedNode.id} node={selectedNode} nodes={nodes} edges={edges} onChange={handleRequestConfigChange} />
@@ -362,6 +401,12 @@ export function WorkflowEditor({
         onSelectNode={setSelectedNodeId}
       />
 
+      {connectionError && (
+        <div role="alert" className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-amber-900/50 bg-amber-950/30 px-4 py-3 text-sm text-amber-300">
+          <span>{connectionError}</span>
+          <button type="button" className="text-xs underline" onClick={() => setConnectionError('')}>Dismiss</button>
+        </div>
+      )}
       {saveError && (
         <p className="mt-3 rounded-lg border border-red-900/50 bg-red-950/30 px-4 py-3 text-sm text-red-300">
           {saveError}
