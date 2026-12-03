@@ -14,7 +14,7 @@ function fixture(definition, transform=steps=>steps) {
  store.tryClaimExecution=async(...args)=>{events.push(['tryClaimExecution',...args]);return true;};
   for(const name of ['markStepRunning','markStepRequestUrl','markStepSucceeded','markStepFailed','markStepSkipped','markPendingStepsSkipped','markExecutionCompleted','markExecutionFailed']) store[name]=async(...args)=>events.push([name,...args]);
   const event=(name,id)=>events.find(e=>e[0]===name&&(id===undefined||e[1]===`step-${id}`));
-  return {engine:new ExecutionEngine(store),events,event};
+  return {engine:new ExecutionEngine(store, (url, init) => fetch(url, init)),events,event};
 }
 const response=(body={},status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
 const fetchMock=(t,handler=async()=>response())=>t.mock.method(globalThis,'fetch',handler);
@@ -56,22 +56,22 @@ test('conditional engine executes a join reached through another active edge but
  const g=branchGraph(literal(0));g.edges.push(edge('start','yes'));const mock=fetchMock(t);const f=await run(fixture(g));assert.deepEqual(urls(mock),['https://example.com/yes','https://example.com/no']);assert.deepEqual(Object.keys(input(f,'yes')),['start']);assert.deepEqual(Object.keys(input(f,'end')),['yes','no']);assert.ok(f.event('markExecutionCompleted'));
 });
 test('conditional engine fails on missing reference instead of activating FALSE',async t=>{
- const g=branchGraph(ref('{{nodes.start.output.missing}}'));const mock=fetchMock(t);const f=await run(fixture(g));assert.equal(mock.mock.callCount(),0);assert.match(f.event('markStepFailed','check')[2].error,/left.*unavailable/);assert.ok(f.event('markPendingStepsSkipped'));assert.ok(f.event('markExecutionFailed'));assert.equal(f.event('markExecutionCompleted'),undefined);
+ const g=branchGraph(ref('{{nodes.start.output.missing}}'));const mock=fetchMock(t);const f=await run(fixture(g));assert.equal(mock.mock.callCount(),0);assert.match(f.event('markStepFailed','check')[2].error,/Condition configuration or evaluation failed/);assert.ok(f.event('markPendingStepsSkipped'));assert.ok(f.event('markExecutionFailed'));assert.equal(f.event('markExecutionCompleted'),undefined);
 });
 test('conditional engine fails when a downstream reference needs a skipped output',async t=>{
- const g=branchGraph();g.nodes.splice(4,0,node('join','httpRequest',{baseUrl:'https://example.com',path:'/join',requestConfig:{dynamicReferences:true,queryParameters:[{key:'value',value:'{{nodes.no.output.body.id}}'}]}}));g.edges=g.edges.filter(e=>e.target!=='end');g.edges.push(edge('yes','join'),edge('no','join'),edge('join','end'));const mock=fetchMock(t);const f=await run(fixture(g));assert.deepEqual(urls(mock),['https://example.com/yes']);assert.match(f.event('markStepFailed','join')[2].error,/not available/);assert.ok(f.event('markExecutionFailed'));
+ const g=branchGraph();g.nodes.splice(4,0,node('join','httpRequest',{baseUrl:'https://example.com',path:'/join',requestConfig:{dynamicReferences:true,queryParameters:[{key:'value',value:'{{nodes.no.output.body.id}}'}]}}));g.edges=g.edges.filter(e=>e.target!=='end');g.edges.push(edge('yes','join'),edge('no','join'),edge('join','end'));const mock=fetchMock(t);const f=await run(fixture(g));assert.deepEqual(urls(mock),['https://example.com/yes']);assert.match(f.event('markStepFailed','join')[2].error,/HTTP request configuration or data reference is invalid/);assert.ok(f.event('markExecutionFailed'));
 });
 test('conditional engine keeps HTTP failures fatal in the selected branch',async t=>{
  const mock=fetchMock(t,async()=>response({error:'bad'},503));const f=await run(fixture(branchGraph()));assert.deepEqual(urls(mock),['https://example.com/yes']);assert.equal(f.event('markStepFailed','yes')[2].statusCode,503);assert.ok(f.event('markExecutionFailed'));assert.equal(f.event('markExecutionCompleted'),undefined);
 });
 test('conditional engine rejects malformed handles before making any HTTP request',async t=>{
- const g=branchGraph();g.edges[1].sourceHandle='bad';const mock=fetchMock(t);const f=await run(fixture(g));assert.equal(mock.mock.callCount(),0);assert.match(f.event('markExecutionFailed')[2],/sourceHandle/);assert.equal(f.event('markStepRunning','start'),undefined);
+ const g=branchGraph();g.edges[1].sourceHandle='bad';const mock=fetchMock(t);const f=await run(fixture(g));assert.equal(mock.mock.callCount(),0);assert.match(f.event('markExecutionFailed')[2],/Conditional workflow graph is invalid/);assert.equal(f.event('markStepRunning','start'),undefined);
 });
 test('conditional engine rejects missing or duplicate step records before running',async t=>{
  const mock=fetchMock(t);for(const mutate of [s=>s.slice(0,-1),s=>[...s,{...s[4],sequence:6}],s=>s.map((x,i)=>i===2?{...x,nodeType:'end'}:x)]){const f=await run(fixture(branchGraph(),mutate));assert.ok(f.event('markExecutionFailed'));assert.equal(f.event('markStepRunning','start'),undefined);}assert.equal(mock.mock.callCount(),0);
 });
 test('conditional engine rejects out-of-order steps before running',async t=>{
- const mock=fetchMock(t);const f=await run(fixture(branchGraph(),s=>[s[0],s[2],s[1],...s.slice(3)].map((x,i)=>({...x,sequence:i+1}))));assert.equal(mock.mock.callCount(),0);assert.match(f.event('markExecutionFailed')[2],/topological/);
+ const mock=fetchMock(t);const f=await run(fixture(branchGraph(),s=>[s[0],s[2],s[1],...s.slice(3)].map((x,i)=>({...x,sequence:i+1}))));assert.equal(mock.mock.callCount(),0);assert.match(f.event('markExecutionFailed')[2],/Workflow execution failed/);
 });
 test('conditional engine rejects invalid sourceHandle type before execution',async t=>{
  const g=branchGraph();g.edges[1].sourceHandle=42;const mock=fetchMock(t);const f=await run(fixture(g));assert.equal(mock.mock.callCount(),0);assert.match(f.event('markExecutionFailed')[2],/invalid sourceHandle/);

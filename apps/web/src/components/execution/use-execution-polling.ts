@@ -1,5 +1,7 @@
 'use client';
 
+import { sessionFetch } from '@/components/session-request';
+
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -47,23 +49,19 @@ export function useExecutionPolling<T>({
     }
 
     function unauthorized() {
-      localStorage.removeItem('nexus_access_token');
       publish({ data: null, isLoading: false, error: 'Session expired.', refreshError: '' });
       router.replace('/login');
     }
 
     async function load() {
       if (disposed) return;
-      const token = localStorage.getItem('nexus_access_token');
-      if (!token) { unauthorized(); return; }
 
       const controller = new AbortController();
       activeController = controller;
       requestTimeout = setTimeout(() => controller.abort(), 15_000);
 
       try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}${endpoint}`, {
-          headers: { Authorization: `Bearer ${token}` },
+        const response = await sessionFetch(`${process.env.NEXT_PUBLIC_API_URL}${endpoint}`, {
           cache: 'no-store',
           signal: controller.signal,
         });

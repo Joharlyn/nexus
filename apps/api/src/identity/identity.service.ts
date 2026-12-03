@@ -1,5 +1,7 @@
 import {
+  BadRequestException,
   ConflictException,
+  ServiceUnavailableException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -11,6 +13,7 @@ import { WorkspaceRole } from '@nexus/database';
 import { PrismaService } from '../prisma/prisma.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { isSupportedPassword } from './password-policy';
 
 @Injectable()
 export class IdentityService {
@@ -20,6 +23,9 @@ export class IdentityService {
   ) {}
 
   async register(dto: RegisterDto) {
+    if (!isSupportedPassword(dto.password)) {
+      throw new BadRequestException('Password must contain at least 8 characters and at most 72 UTF-8 bytes.');
+    }
     const email = dto.email.trim().toLowerCase();
 
     const existingUser = await this.prisma.user.findUnique({
@@ -38,50 +44,63 @@ export class IdentityService {
 
     const workspaceSlug = this.createWorkspaceSlug(dto.workspaceName);
 
-    const result = await this.prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({
-        data: {
-          name: dto.name.trim(),
-          email,
-          passwordHash,
-        },
-      });
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        // The unique constraint, not the preflight read, is the final arbiter.
+        const user = await tx.user.create({
+          data: {
+            name: dto.name.trim(),
+            email,
+            passwordHash,
+          },
+        }).catch((error: unknown) => {
+          if (error instanceof Error && 'code' in error && error.code === 'P2002') {
+            throw new ConflictException('Registration conflicts with an existing user.');
+          }
+          throw error;
+        });
 
-      const workspace = await tx.workspace.create({
-        data: {
-          name: dto.workspaceName.trim(),
-          slug: workspaceSlug,
-        },
-      });
+        const workspace = await tx.workspace.create({
+          data: {
+            name: dto.workspaceName.trim(),
+            slug: workspaceSlug,
+          },
+        });
 
-      await tx.workspaceMember.create({
-        data: {
-          userId: user.id,
-          workspaceId: workspace.id,
+        await tx.workspaceMember.create({
+          data: {
+            userId: user.id,
+            workspaceId: workspace.id,
+            role: WorkspaceRole.OWNER,
+          },
+        });
+
+        return {
+          user: {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            createdAt: user.createdAt,
+          },
+          workspace: {
+            id: workspace.id,
+            name: workspace.name,
+            slug: workspace.slug,
+          },
           role: WorkspaceRole.OWNER,
-        },
+        };
       });
-
-      return {
-        user: {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          createdAt: user.createdAt,
-        },
-        workspace: {
-          id: workspace.id,
-          name: workspace.name,
-          slug: workspace.slug,
-        },
-        role: WorkspaceRole.OWNER,
-      };
-    });
-
-    return result;
+    } catch (error) {
+      if (error instanceof ConflictException) throw error;
+      // Do not expose raw database errors or query arguments.
+      throw new ServiceUnavailableException('Registration is temporarily unavailable.');
+    }
   }
 
   async login(dto: LoginDto) {
+    if (!isSupportedPassword(dto.password)) {
+      throw new UnauthorizedException('Invalid email or password.');
+    }
     const email = dto.email.trim().toLowerCase();
 
     const user = await this.prisma.user.findUnique({

@@ -1,5 +1,7 @@
 'use client';
 
+import { sessionFetch } from '@/components/session-request';
+
 import type {
   Edge,
   Node,
@@ -95,14 +97,6 @@ export function useWorkflowValidation({
 
   const validateDefinition =
     useCallback(async () => {
-      const token = localStorage.getItem(
-        'nexus_access_token',
-      );
-
-      if (!token) {
-        onUnauthorized();
-        return;
-      }
 
       setValidationStatus(
         'validating',
@@ -132,13 +126,11 @@ export function useWorkflowValidation({
       };
 
       try {
-        const response = await fetch(
+        const response = await sessionFetch(
           `${process.env.NEXT_PUBLIC_API_URL}/workflows/${workflowId}/versions/${versionId}/validate`,
           {
             method: 'POST',
             headers: {
-              Authorization:
-                `Bearer ${token}`,
               'Content-Type':
                 'application/json',
             },

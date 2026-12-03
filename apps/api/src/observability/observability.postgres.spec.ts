@@ -74,7 +74,7 @@ suite('Observability PostgreSQL integration (isolated database)', () => {
       step(otherRun.id,'FAILED',[failed(1)]),
     ]});
     const module = await Test.createTestingModule({imports:[ConfigModule.forRoot({isGlobal:true,ignoreEnvFile:true}),ObservabilityModule]})
-      .overrideProvider(ConfigService).useValue({getOrThrow:()=> 'synthetic-integration-jwt-only'})
+      .overrideProvider(ConfigService).useValue({getOrThrow:()=> 'synthetic-integration-jwt-fixture-only-2026'})
       .overrideProvider(PrismaService).useValue(db).compile();
     app = module.createNestApplication({logger:false}); await app.init();
     service = app.get(ObservabilityService); jwt = app.get(JwtService);

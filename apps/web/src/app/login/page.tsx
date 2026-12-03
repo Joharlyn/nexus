@@ -1,10 +1,11 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import { createBrowserSession, clearLegacySession, SignInRateLimitError } from '@/components/session-request';
 
 export default function LoginPage() {
-  const router = useRouter();
+  const pending = useRef(false);
+  useEffect(() => { clearLegacySession(); }, []);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -14,36 +15,22 @@ export default function LoginPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
+    if (pending.current) return;
+    pending.current = true;
     setError('');
     setIsLoading(true);
 
     try {
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/auth/login`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            email,
-            password,
-          }),
-        },
-      );
-
-      if (!response.ok) {
-        throw new Error('Invalid email or password.');
-      }
-
-      const data = await response.json();
-
-      localStorage.setItem('nexus_access_token', data.accessToken);
-
-      router.push('/dashboard');
-    } catch {
-      setError('Invalid email or password.');
+      await createBrowserSession(email, password);
+      setPassword('');
+      window.location.replace('/dashboard');
+    } catch (cause) {
+      setPassword('');
+      setError(cause instanceof SignInRateLimitError
+        ? 'Too many sign-in attempts. Please try again later.'
+        : 'Unable to sign in. Check your credentials and connection, then try again.');
     } finally {
+      pending.current = false;
       setIsLoading(false);
     }
   }

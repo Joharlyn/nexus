@@ -72,10 +72,9 @@ export class AnalyticsRequestError extends Error {
   status: number;
   constructor(status: number) { super(status === 401 ? 'Session expired.' : status === 403 ? 'You do not have access to workspace analytics.' : 'Unable to load dashboard.'); this.status=status; }
 }
-export async function loadAnalytics(baseUrl: string | undefined, token: string, range: AnalyticsRange, signal: AbortSignal, request: typeof fetch = fetch) {
-  if (!token) throw new AnalyticsRequestError(401);
+export async function loadAnalytics(baseUrl: string | undefined, range: AnalyticsRange, signal: AbortSignal, request: (url: string, init: RequestInit) => Promise<Response>) {
   if (!baseUrl) throw new Error('API URL is not configured.');
-  const get = (path: string) => request(`${baseUrl.replace(/\/$/,'')}${path}`, {headers:{Authorization:`Bearer ${token}`},cache:'no-store',redirect:'error',signal});
+  const get = (path: string) => request(`${baseUrl.replace(/\/$/,'')}${path}`, {cache:'no-store',redirect:'error',signal});
   const [profile,summary] = await Promise.all([get('/auth/me'),get(`/observability/summary?range=${range}`)]);
   if (profile.status === 401 || summary.status === 401) throw new AnalyticsRequestError(401);
   if (!profile.ok || !summary.ok) throw new AnalyticsRequestError(profile.status===403 || summary.status===403 ? 403 : 500);

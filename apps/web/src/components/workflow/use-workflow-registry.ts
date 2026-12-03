@@ -1,5 +1,7 @@
 'use client';
 
+import { sessionFetch } from '@/components/session-request';
+
 import {
   useCallback,
   useEffect,
@@ -69,26 +71,13 @@ export function useWorkflowRegistry({
 
   useEffect(() => {
     async function loadApis() {
-      const token = localStorage.getItem(
-        'nexus_access_token',
-      );
-
-      if (!token) {
-        onUnauthorized();
-        return;
-      }
 
       setIsLoadingApis(true);
       setRegistryError('');
 
       try {
-        const response = await fetch(
+        const response = await sessionFetch(
           `${process.env.NEXT_PUBLIC_API_URL}/apis`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          },
         );
 
         if (response.status === 401) {
@@ -131,26 +120,12 @@ export function useWorkflowRegistry({
         return;
       }
 
-      const token = localStorage.getItem(
-        'nexus_access_token',
-      );
-
-      if (!token) {
-        onUnauthorized();
-        return;
-      }
-
       setIsLoadingEndpoints(true);
       setRegistryError('');
 
       try {
-        const response = await fetch(
+        const response = await sessionFetch(
           `${process.env.NEXT_PUBLIC_API_URL}/apis/${selectedApiId}/endpoints`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          },
         );
 
         if (response.status === 401) {

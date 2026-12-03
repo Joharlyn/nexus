@@ -4,7 +4,7 @@ import type { Request, Response } from 'express';
 
 // http-errors may define status/statusCode on the error prototype rather than
 // on the individual instance. Read data descriptors without invoking getters.
-function readExternalStatus(exception: unknown): number | undefined {
+export function readExternalStatus(exception: unknown): number | undefined {
   if (!exception || typeof exception !== 'object') return undefined;
   function readField(field: string): number | null | undefined {
     let current: object | null = exception as object;

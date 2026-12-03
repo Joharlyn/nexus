@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { sessionFetch } from '@/components/session-request';
 import { AnalyticsDashboard } from '@/components/analytics/analytics-dashboard';
 import { ANALYTICS_RANGES, AnalyticsRequestError, formatUtc, loadAnalytics } from '@/components/analytics/analytics-client';
 import type { AnalyticsRange } from '@/components/analytics/analytics-client';
@@ -17,16 +18,14 @@ export default function DashboardPage() {
   const data=current?.kind==='ready'?current.data:null;
   useEffect(()=>{
     const controller=new AbortController();
-    const token=localStorage.getItem('nexus_access_token') ?? '';
-    const isCurrent=()=>!controller.signal.aborted && localStorage.getItem('nexus_access_token')=== (token || null);
-    if(!token){router.replace('/login');return ()=>controller.abort();}
+    const isCurrent=()=>!controller.signal.aborted;
     async function load(){
       try {
-        const data=await loadAnalytics(process.env.NEXT_PUBLIC_API_URL,token,range,controller.signal);
+        const data=await loadAnalytics(process.env.NEXT_PUBLIC_API_URL,range,controller.signal,sessionFetch);
         if(isCurrent()) setState({range,revision,kind:'ready',data});
       } catch(error) {
         if(!isCurrent()) return;
-        if(error instanceof AnalyticsRequestError && error.status===401){localStorage.removeItem('nexus_access_token');router.replace('/login');return;}
+        if(error instanceof AnalyticsRequestError && error.status===401){router.replace('/login');return;}
         setState({range,revision,kind:'error',message:error instanceof AnalyticsRequestError?error.message:'Unable to load dashboard. Please try again.'});
       }
     }

@@ -21,7 +21,7 @@ function fixture(method = 'GET', config, url = 'https://example.com/items') {
     markExecutionCompleted: async (...args) => events.push(['completed', ...args]),
     markExecutionFailed: async (...args) => events.push(['executionFailed', ...args]),
   };
-  return { engine: new ExecutionEngine(store), events };
+  return { engine: new ExecutionEngine(store, (url, init) => fetch(url, init)), events, store };
 }
 const jsonResponse = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const event = (events, type, id) => events.find(e => e[0] === type && (id === undefined || e[1] === id));
@@ -62,7 +62,7 @@ test('invalid GET body fails before fetch', async t => {
   const mock = t.mock.method(globalThis, 'fetch', async () => jsonResponse({}));
   await engine.run('run');
   assert.equal(mock.mock.callCount(), 0);
-  assert.match(event(events, 'failed', 'http')[2].error, /GET requests/);
+  assert.match(event(events, 'failed', 'http')[2].error, /HTTP request configuration or data reference is invalid/);
   assert.ok(event(events, 'executionFailed'));
 });
 test('configured timeout aborts a pending HTTP request', async t => {
@@ -90,4 +90,44 @@ test('explicit JSON null is transmitted as a body', async t => {
   await engine.run('run');
   assert.equal(mock.mock.calls[0].arguments[1].body, 'null');
   assert.ok(event(events, 'completed'));
+});
+
+test('execution engine requires explicit HTTP transport', () => {
+  assert.throws(() => new ExecutionEngine({}), /explicit HTTP transport/);
+});
+
+const secretMarker = 'SYNTHETIC_DIAGNOSTIC_SECRET';
+function assertSafeFailure(events, message) {
+  assert.equal(event(events,'failed','http')[2].error,message);
+  assert.equal(event(events,'executionFailed')[2],message);
+  assert.ok(!JSON.stringify(events).includes(secretMarker));
+  assert.ok(event(events,'skipped'));
+}
+test('raw transport exception and cause are never persisted', async t => {
+  const {engine,events}=fixture();
+  t.mock.method(globalThis,'fetch',async()=>{throw new Error(secretMarker,{cause:new Error(secretMarker)});});
+  await engine.run('run');
+  assertSafeFailure(events,'HTTP transport failed.');
+});
+test('remote failure reason phrase is discarded but status and functional body remain', async t => {
+  const {engine,events}=fixture();
+  t.mock.method(globalThis,'fetch',async()=>new Response(JSON.stringify({detail:'not found'}),{status:404,statusText:secretMarker,headers:{'content-type':'application/json'}}));
+  await engine.run('run');
+  assertSafeFailure(events,'HTTP request failed with status 404.');
+  const failure=event(events,'failed','http')[2];
+  assert.equal(failure.statusCode,404);assert.equal(failure.output.statusText,'');assert.deepEqual(failure.output.body,{detail:'not found'});
+});
+test('unexpected store exception at step boundary cannot expose its message or output', async t => {
+  const {engine,events,store}=fixture();
+  const {StepExecutionError}=require('../dist/execution-engine.js');
+  const original=store.markStepSucceeded;
+  store.markStepSucceeded=async(id,update)=>{if(id==='http')throw new StepExecutionError(secretMarker,500,{private:secretMarker});return original(id,update);};
+  t.mock.method(globalThis,'fetch',async()=>jsonResponse({ok:true}));
+  await engine.run('run');assertSafeFailure(events,'Workflow execution failed.');
+  assert.equal(event(events,'failed','http')[2].statusCode,null);assert.equal(event(events,'failed','http')[2].output,undefined);
+});
+test('unexpected store exception outside step boundary produces a static workflow error', async () => {
+  const {engine,events,store}=fixture();
+  store.markStepRunning=async()=>{throw new Error(secretMarker);};
+  await engine.run('run');assert.equal(event(events,'executionFailed')[2],'Workflow execution failed.');assert.ok(!JSON.stringify(events).includes(secretMarker));assert.ok(event(events,'skipped'));
 });

@@ -36,7 +36,7 @@ test('abrupt execution process termination after a local POST, explicit BullMQ r
   async function stopChild(){if(!child)return;if(!childResult){child.kill('SIGKILL');await Promise.race([childExit,sleep(5000).then(()=>{if(!childResult)throw Error('Child process did not terminate');})]);}if(!childResult)throw Error('Child termination unconfirmed');}
   async function deliver(id){
     let completed=false,failed=false;
-    worker=new Worker(name,async job=>{assert.equal(job.id,id);assert.deepEqual(job.data,{executionId:id});await new ExecutionEngine(new PrismaExecutionStore(db)).run(id);},{connection,concurrency:1});
+    worker=new Worker(name,async job=>{assert.equal(job.id,id);assert.deepEqual(job.data,{executionId:id});await new ExecutionEngine(new PrismaExecutionStore(db), (url, init) => fetch(url, init)).run(id);},{connection,concurrency:1});
     worker.on('error',()=>{});worker.on('completed',job=>{if(job.id===id)completed=true;});worker.on('failed',()=>{failed=true;});
     try{await queue.add(EXECUTION_JOB_NAME,{executionId:id},{jobId:id,removeOnComplete:true});await eventually(()=>{assert.equal(failed,false);return completed;},'explicit job delivery');}
     finally{await worker.close();worker=undefined;}

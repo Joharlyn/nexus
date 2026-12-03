@@ -1,5 +1,7 @@
 'use client';
 
+import { sessionFetch } from '@/components/session-request';
+
 import { useCallback, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -33,12 +35,6 @@ export function useWorkflowExecution({
   const runWorkflow = useCallback(async () => {
     if (submittingRef.current) return;
 
-    const token = localStorage.getItem('nexus_access_token');
-    if (!token) {
-      onUnauthorized();
-      return;
-    }
-
     submittingRef.current = true;
     setIsRunning(true);
     setExecutionError('');
@@ -50,10 +46,9 @@ export function useWorkflowExecution({
 
       let response: Response;
       try {
-        response = await fetch(`${apiUrl}/executions`, {
+        response = await sessionFetch(`${apiUrl}/executions`, {
           method: 'POST',
           headers: {
-            Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({ workflowId, versionId }),

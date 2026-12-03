@@ -20,13 +20,14 @@ Ideas Preaprobadas y Lineamientos Generales, pp. 3–4: topic 27 API integration
 | Phase 4.1 | 2026-12-03 | User terminal: 138 API tests incl 15 new analytics tests; committed in 12c19bd |
 | Phase 4.2–4.5 | 2026-12-03 | Analytics API, retry coverage, dashboard and validation; 648/648 fresh regression tests, 5/5 builds; browser and independent SQL checks; consolidated Git checkpoint 76587ae published |
 | Phase 5.1–5.1.1 | 2026-12-03 | Static audit, queue diagnostic, dependency remediation, final 648/648 tests and 5/5 builds, API coverage and browser smoke; production audit 0, full audit 4 moderate deferred; Git checkpoint 49bbcf3 published. See DEPENDENCY_SECURITY_VALIDATION.md |
-| Phase 5.2 | 2026-12-03 | Atomic claim, enqueue compensation, bounded producer, administrative reconciliation, five isolated reliability integrations including actual process death; 700/700 fresh tests, 5/5 builds, API coverage and core browser smoke; publication pending. See EXECUTION_RELIABILITY.md |
+| Phase 5.2 | 2026-12-03 | Atomic claim, enqueue compensation, bounded producer, administrative reconciliation, five isolated reliability integrations including actual process death; 700/700 fresh tests, 5/5 builds, API coverage and core browser smoke; published d9a4ff5. See EXECUTION_RELIABILITY.md |
+| Phase 5.3 | 2026-12-03 | Outbound policy, response limits, identity/sessions, infrastructure, safe diagnostics; 817/817 joint regression (815 local/isolated + 2 external), five builds, API line coverage 84.86%, prior browser smoke; Git publication pending. See SECURITY_VALIDATION.md |
 
 ## Traceability: original proposal vs current snapshot
 
 | Commitment | Status / next action |
 |---|---|
-| Register/login, protected access | Backend and login present; dedicated registration UI not present; review expected UX |
+| Register/login, protected access | Backend and login present; password/JWT/session and concurrent registration controls validated, dedicated registration UI still absent; review expected UX |
 | API and endpoint CRUD | Present, prior functional evidence |
 | Endpoint request configuration and standalone endpoint test | Advanced request config exists at workflow node; endpoint model contains method/path/description; no standalone test route in current controller. Decide minimum implementation or transparent approved scope adjustment |
 | Visual Start/HTTP/Condition/End, data mapping, graph validation | Present, prior functional evidence |
@@ -38,7 +39,7 @@ Ideas Preaprobadas y Lineamientos Generales, pp. 3–4: topic 27 API integration
 | Formal workflow publication | Version schema/snapshots present, formal lifecycle not established as delivered; verify scope |
 | OpenAPI, CI, deployment | Mentioned in original proposal; no CI workflow in snapshot, no confirmed OpenAPI setup or deployed environment; verify commitments |
 | WebSockets | Conditional technology in proposal; polling implemented and documented; no automatic requirement to replace it |
-| Unit/integration/E2E/user evaluation | 700 fresh tests incl PostgreSQL integration and five separate reliability integrations, developer browser QA and prior independent SQL; root-only API E2E spec is not complete product E2E coverage; independent user evaluation evidence not supplied |
+| Unit/integration/E2E/user evaluation | 817 fresh tests (815 local/isolated, 2 external) incl PostgreSQL integration and five separate reliability integrations, developer browser QA and prior independent SQL; root-only API E2E spec is not complete product E2E coverage; independent user evaluation evidence not supplied |
 | User manual, technical docs, final thesis/presentation | Prior technical reports available, consolidated thesis/manual/final rubric not supplied |
 
 ## Thesis structure required by supplied ITLA guide

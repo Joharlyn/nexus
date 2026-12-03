@@ -2,6 +2,7 @@ export {
   ExecutionEngine,
   ExecutionNotFoundError,
   StepExecutionError,
+  type HttpTransport,
 } from './execution-engine';
 
 export {
@@ -44,3 +45,5 @@ export * from './retry-engine';
 export * from './retry-attempt-persistence';
 
 export * from './credential-config';
+
+export { OutboundPolicyError } from './outbound-policy-error';

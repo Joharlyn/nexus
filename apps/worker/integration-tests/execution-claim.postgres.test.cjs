@@ -77,7 +77,7 @@ test('two real PostgreSQL clients acquire one execution and send exactly one loc
     }
     try {
       // Wait for both runs to settle before deleting fixture rows, even on failure.
-      const results = await Promise.allSettled(stores.map(store => new ExecutionEngine(store).run(execution.id)));
+      const results = await Promise.allSettled(stores.map(store => new ExecutionEngine(store, (url, init) => fetch(url, init)).run(execution.id)));
       for (const result of results) if (result.status === 'rejected') throw result.reason;
     } finally { clearTimeout(timer); }
     assert.equal(reads, 2);
@@ -94,7 +94,7 @@ test('two real PostgreSQL clients acquire one execution and send exactly one loc
     assert.equal(persisted.steps[1].retryAttempts?.length, 1);
     assert.equal(persisted.steps[1].retryAttempts[0].outcome, 'success');
     // Redelivery after completion must leave all persisted data and HTTP count unchanged.
-    await new ExecutionEngine(new PrismaExecutionStore(dbB)).run(execution.id);
+    await new ExecutionEngine(new PrismaExecutionStore(dbB), (url, init) => fetch(url, init)).run(execution.id);
     assert.equal(requests.length, 1);
     assert.deepEqual(await dbA.workflowExecution.findUniqueOrThrow({ where: { id: execution.id }, include: { steps: { orderBy: { sequence: 'asc' } } } }), persisted);
     console.log('PostgreSQL claim: 2 PENDING snapshots, 1 acquired, 1 denied, 1 POST, 3 successful steps; terminal redelivery unchanged.');

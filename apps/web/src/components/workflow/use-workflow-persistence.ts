@@ -1,5 +1,7 @@
 'use client';
 
+import { sessionFetch } from '@/components/session-request';
+
 import type {
   Dispatch,
   SetStateAction,
@@ -133,15 +135,6 @@ export function useWorkflowPersistence({
         return;
       }
 
-      const token = localStorage.getItem(
-        'nexus_access_token',
-      );
-
-      if (!token) {
-        onUnauthorized();
-        return;
-      }
-
       const revisionAtSaveStart =
         changeRevisionRef.current;
 
@@ -171,12 +164,11 @@ export function useWorkflowPersistence({
       };
 
       try {
-        const response = await fetch(
+        const response = await sessionFetch(
           `${process.env.NEXT_PUBLIC_API_URL}/workflows/${workflowId}/versions/${versionId}/definition`,
           {
             method: 'PATCH',
             headers: {
-              Authorization: `Bearer ${token}`,
               'Content-Type':
                 'application/json',
             },

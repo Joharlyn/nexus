@@ -3,8 +3,9 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
-  ServiceUnavailableException,
 } from '@nestjs/common';
+
+import { ExecutionQueueOutcomeUnconfirmedException } from './execution-queue-outcome.exception';
 
 import {
   Prisma,
@@ -305,10 +306,7 @@ export class ExecutionService {
       } catch {
         // The database outcome may itself be ambiguous. Never invite a blind
         // repeat of the creation request or expose raw infrastructure errors.
-        throw new ServiceUnavailableException({
-          message: 'The execution queue outcome could not be confirmed.',
-          executionId: createdExecution.id,
-        });
+        throw new ExecutionQueueOutcomeUnconfirmedException(createdExecution.id);
       }
       // Return the scoped persisted resource, whether compensation won or the
       // worker already claimed it. A late job cannot claim a FAILED record.

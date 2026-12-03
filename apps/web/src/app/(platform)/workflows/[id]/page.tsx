@@ -1,5 +1,7 @@
 'use client';
 
+import { sessionFetch } from '@/components/session-request';
+
 import Link from 'next/link';
 import {
   Edge,
@@ -79,29 +81,12 @@ export default function WorkflowDetailsPage() {
 
   useEffect(() => {
     async function loadWorkflow() {
-      const token = localStorage.getItem(
-        'nexus_access_token',
-      );
-
-      if (!token) {
-        router.replace('/login');
-        return;
-      }
-
       try {
-        const response = await fetch(
+        const response = await sessionFetch(
           `${process.env.NEXT_PUBLIC_API_URL}/workflows/${workflowId}`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          },
         );
 
         if (response.status === 401) {
-          localStorage.removeItem(
-            'nexus_access_token',
-          );
 
           router.replace('/login');
           return;

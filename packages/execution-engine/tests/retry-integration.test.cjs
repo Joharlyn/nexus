@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { ExecutionEngine, ExecutionContext, normalizeHttpRequestConfig, buildHttpRequestOptions, validateHttpRequestForExecution, HttpRequestConfigError } = require('../dist/index.js');
+const { ExecutionEngine, ExecutionContext, normalizeHttpRequestConfig, buildHttpRequestOptions, validateHttpRequestForExecution, HttpRequestConfigError, OutboundPolicyError } = require('../dist/index.js');
 const policy = { maxAttempts: 2, backoff: 'fixed', initialDelayMs: 250, maxDelayMs: 250 };
 const config = { retryPolicy: policy };
 const node = (id, type='httpRequest', data={}) => ({id,type,data});
@@ -16,7 +16,7 @@ function fixture({requestConfig=config, method='GET', persist=true, graph, persi
  if(persist) store.recordStepRetryAttempt=async(id,record)=>{events.push(['attempt',id,record]);if(persistError)throw Error('storage offline');};
  const event=(name,id)=>events.find(e=>e[0]===name&&(id===undefined||e[1]===id));
  const attempts=id=>events.filter(e=>e[0]==='attempt'&&(!id||e[1]===id)).map(e=>e[2]);
- return {run:()=>new ExecutionEngine(store).run('run'),events,event,attempts};
+ return {run:()=>new ExecutionEngine(store, (url, init) => fetch(url, init)).run('run'),events,event,attempts};
 }
 const mock=(t,fn)=>t.mock.method(globalThis,'fetch',fn);
 test('HTTP config preserves normalized retry policy but legacy shape is unchanged',()=>{
@@ -44,8 +44,8 @@ test('real engine exhausts attempts and preserves final HTTP error output',async
 test('permanent HTTP failure stops at first attempt',async t=>{const f=fixture();const m=mock(t,async()=>res(401));await f.run();assert.equal(m.mock.callCount(),1);assert.equal(f.attempts()[0].stopReason,'not_retryable');});
 test('legacy GET and POST each retain one attempt while recording real attempts when supported',async t=>{const m=mock(t,async()=>res(503));for(const method of ['GET','POST']){const f=fixture({method,requestConfig:{}});await f.run();assert.equal(f.attempts().length,1);assert.equal(f.attempts()[0].stopReason,'attempt_limit');}assert.equal(m.mock.callCount(),2);});
 test('retry-enabled requests require persistence before fetch',async t=>{const f=fixture({persist:false});const m=mock(t,async()=>res(200));await f.run();assert.equal(m.mock.callCount(),0);assert.match(f.event('markStepFailed','http')[2].error,/require attempt persistence/);});
-test('storage failure prevents any further requests and fails execution',async t=>{const f=fixture({persistError:true});const m=mock(t,async()=>res(503));await f.run();assert.equal(m.mock.callCount(),1);assert.match(f.event('markStepFailed','http')[2].error,/storage offline/);assert.ok(f.event('markExecutionFailed'));});
-test('non-GET retry opt-in fails before fetch and creates no attempts',async t=>{const f=fixture({method:'POST'});const m=mock(t,async()=>res(200));await f.run();assert.equal(m.mock.callCount(),0);assert.equal(f.attempts().length,0);assert.match(f.event('markStepFailed','http')[2].error,/only supported for GET/);});
+test('storage failure prevents any further requests and fails execution',async t=>{const f=fixture({persistError:true});const m=mock(t,async()=>res(503));await f.run();assert.equal(m.mock.callCount(),1);assert.match(f.event('markStepFailed','http')[2].error,/HTTP attempt history is unavailable/);assert.ok(f.event('markExecutionFailed'));});
+test('non-GET retry opt-in fails before fetch and creates no attempts',async t=>{const f=fixture({method:'POST'});const m=mock(t,async()=>res(200));await f.run();assert.equal(m.mock.callCount(),0);assert.equal(f.attempts().length,0);assert.match(f.event('markStepFailed','http')[2].error,/HTTP request configuration or data reference is invalid/);});
 test('Retry-After greater than policy maximum stops actual request loop',async t=>{const f=fixture();const m=mock(t,async()=>res(429,{}, {'retry-after':'1'}));await f.run();assert.equal(m.mock.callCount(),1);assert.equal(f.attempts()[0].stopReason,'retry_after_exceeds_limit');});
 test('transient transport failure recovers while unknown transport stops',async t=>{let n=0;const m=mock(t,async()=>{if(++n===1)throw new TypeError('fetch failed',{cause:Object.assign(new Error(),{code:'ECONNRESET'})});if(n===2)return res(200);throw new TypeError('fetch failed');});const f=fixture();await f.run();assert.equal(f.attempts()[0].classification.reason,'transient_transport');assert.ok(f.event('markExecutionCompleted'));const g=fixture();await g.run();assert.equal(g.attempts()[0].stopReason,'not_retryable');assert.equal(m.mock.callCount(),3);});
 test('local timer creates retryable timeout and next attempt uses a fresh signal',async t=>{const f=fixture({requestConfig:{...config,timeoutMs:1000}});let n=0;const m=mock(t,async(_url,init)=>{if(++n===1)return new Promise((_,reject)=>init.signal.addEventListener('abort',()=>reject(init.signal.reason),{once:true}));assert.equal(init.signal.aborted,false);return res(200);});await f.run();assert.equal(m.mock.callCount(),2);assert.equal(f.attempts()[0].classification.reason,'local_timeout');assert.ok(f.event('markExecutionCompleted'));});
@@ -55,3 +55,8 @@ test('dynamic URL and headers are resolved before attempts, reused on retry, and
 });
 test('invalid dynamic reference does not start HTTP attempts',async t=>{const graph={nodes:[node('start','start'),node('http','httpRequest',{baseUrl:'https://example.com',path:'/items',requestConfig:{...config,dynamicReferences:true,queryParameters:[{key:'id',value:'{{nodes.start.output.missing}}'}]}}),node('end','end')],edges:[edge('start','http'),edge('http','end')]};const f=fixture({graph});const m=mock(t,async()=>res(200));await f.run();assert.equal(m.mock.callCount(),0);assert.equal(f.attempts().length,0);assert.ok(f.event('markExecutionFailed'));});
 test('condition branch skips retry-enabled inactive nodes and uses final active output',async t=>{const graph={nodes:[node('start','start'),node('condition','condition',{conditionConfig:{left:{kind:'literal',value:1},right:{kind:'literal',value:0},operator:'gt'}}),node('yes','httpRequest',{requestConfig:config}),node('no','httpRequest',{requestConfig:config}),node('end','end')],edges:[edge('start','condition'),edge('condition','yes','true'),edge('condition','no','false'),edge('yes','end'),edge('no','end')]};const f=fixture({graph});let n=0;const m=mock(t,async()=>res(++n===1?503:200,{n}));await f.run();assert.deepEqual(m.mock.calls.map(c=>c.arguments[0]),['https://example.com/yes','https://example.com/yes']);assert.equal(f.attempts('no').length,0);assert.equal(f.event('markStepSkipped','no')[3],'CONDITION_BRANCH_NOT_SELECTED');assert.deepEqual(f.event('markStepRunning','end')[3].sourceOutputs.yes.body,{n:2});assert.ok(f.event('markExecutionCompleted'));});
+
+test('outbound policy denial is not retried even with retry opt-in',async t=>{
+ const f=fixture();const m=mock(t,async()=>{throw new OutboundPolicyError();});
+ await f.run();assert.equal(m.mock.callCount(),1);assert.equal(f.attempts()[0].stopReason,'not_retryable');assert.equal(f.attempts()[0].classification.retryable,false);assert.match(f.event('markStepFailed','http')[2].error,/outbound network policy/);
+});

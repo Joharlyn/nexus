@@ -1,5 +1,7 @@
 'use client';
 
+import { sessionFetch } from '@/components/session-request';
+
 import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -27,25 +29,12 @@ export default function ApisPage() {
 
   useEffect(() => {
     async function loadApis() {
-      const token = localStorage.getItem('nexus_access_token');
-
-      if (!token) {
-        router.replace('/login');
-        return;
-      }
-
       try {
-        const response = await fetch(
+        const response = await sessionFetch(
           `${process.env.NEXT_PUBLIC_API_URL}/apis`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          },
         );
 
         if (response.status === 401) {
-          localStorage.removeItem('nexus_access_token');
           router.replace('/login');
           return;
         }
@@ -72,23 +61,15 @@ export default function ApisPage() {
   ) {
     event.preventDefault();
 
-    const token = localStorage.getItem('nexus_access_token');
-
-    if (!token) {
-      router.replace('/login');
-      return;
-    }
-
     setError('');
     setIsSubmitting(true);
 
     try {
-      const response = await fetch(
+      const response = await sessionFetch(
         `${process.env.NEXT_PUBLIC_API_URL}/apis`,
         {
           method: 'POST',
           headers: {
-            Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
@@ -100,7 +81,6 @@ export default function ApisPage() {
       );
 
       if (response.status === 401) {
-        localStorage.removeItem('nexus_access_token');
         router.replace('/login');
         return;
       }

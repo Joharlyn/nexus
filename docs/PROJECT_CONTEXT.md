@@ -1,6 +1,6 @@
 # Nexus — Project context
 
-Baseline: 2026-12-03 · `main` · last confirmed published HEAD `49bbcf3` (Phase 5.1/5.1.1); Phase 5.2 full regression and core browser smoke validated, checkpoint publication pending. See EXECUTION_RELIABILITY.md, TECHNICAL_AUDIT_PHASE5.md and DEPENDENCY_SECURITY_VALIDATION.md.
+Baseline: 2026-12-03 · `main` · last confirmed published HEAD `d9a4ff5` (Phase 5.2); Phase 5.3 joint regression passed, checkpoint publication pending. See SECURITY_VALIDATION.md, EXECUTION_RELIABILITY.md, TECHNICAL_AUDIT_PHASE5.md and DEPENDENCY_SECURITY_VALIDATION.md.
 
 This is a continuity record, not a production certification or a replacement for the original roadmap or institutional documents. Code assertions are based on the supplied snapshot; historical test results are reported evidence, not fresh executions.
 
@@ -28,12 +28,16 @@ Production-only pnpm audit: 0 known advisories; full audit: 4 moderate glob/mini
 
 ## Execution reliability (Phase 5.2)
 
-PostgreSQL is authoritative for execution state. Atomic PENDING claim grants one worker processing ownership; ambiguous enqueue failures compensate only unclaimed PENDING records and skip pending steps transactionally. Producer acknowledgment deadline 5 s (not full HTTP deadline), no offline command queue or automatic command resend, worker reconnect policy unchanged. Explicit PENDING/RUNNING maintenance commands default to read-only, require confirmed downtime before apply, preserve history and never replay automatically. Unknown interrupted external outcomes remain explicit and durations null where unknown. Historical orphan closed and verified in UI. Fresh 700/700 tests and 5/5 builds, including five separate real-infrastructure reliability integrations. API line coverage 73.41%; security and lint baseline unchanged. No outbox, automatic recovery, distributed fence or exactly-once external effects; do not run reconciliation against active workers. See EXECUTION_RELIABILITY.md. Phase 5.3 next, not yet implemented.
+PostgreSQL is authoritative for execution state. Atomic PENDING claim grants one worker processing ownership; ambiguous enqueue failures compensate only unclaimed PENDING records and skip pending steps transactionally. Producer acknowledgment deadline 5 s (not full HTTP deadline), no offline command queue or automatic command resend, worker reconnect policy unchanged. Explicit PENDING/RUNNING maintenance commands default to read-only, require confirmed downtime before apply, preserve history and never replay automatically. Unknown interrupted external outcomes remain explicit and durations null where unknown. Historical orphan closed and verified in UI. Fresh 700/700 tests and 5/5 builds, including five separate real-infrastructure reliability integrations. API line coverage 73.41%; security and lint baseline unchanged. No outbox, automatic recovery, distributed fence or exactly-once external effects; do not run reconciliation against active workers. See EXECUTION_RELIABILITY.md. Phase 5.3 local regression subsequently passed.
+
+## Security hardening (Phase 5.3)
+
+Explicit worker outbound destination policy and pinned HTTP/HTTPS transport, streamed 1 MiB encoded / 2 MiB decoded limits, strengthened identity and browser sessions, loopback listeners, bounded in-memory auth rate limiting, safe exception/diagnostic boundaries. Final local regression 817/817 (815 + 2 external) and five builds; API lines 84.86%. Prior browser smoke global history 80/58/22/0. No production advisories reported; four moderate development advisories, web lint 26 errors/2 warnings, API 3 warnings remain. Public-release gates include egress/TLS/proxy/distributed quotas, aggregate resource budgets and historical data/log review. See SECURITY_VALIDATION.md and component-specific docs. Next Phase 5.4 functional scope completion after Git checkpoint review.
 
 ## Invariants
 
 - Resolve workspace server-side from authenticated user and existing membership policy; never trust a client workspace ID. Current single-workspace policy uses findFirst; do not add workspace selection incidentally.
-- JWT 15-minute expiration; access token storage is a known frontend security trade-off. Preserve existing guard patterns.
+- JWT HS256 with validated issuer/audience/claims and 15-minute expiration; browser sessions use HttpOnly SameSite Strict cookies, exact origin/custom header, no active localStorage token. Programmatic Bearer remains supported; no server-side revocation. Preserve guard and session contracts.
 - Graph has one Start, valid references, valid terminal paths and no cycles. Save and Validate before Run. Execution snapshots preserve historical definitions.
 - Dynamic references are opt-in, limited to ancestor outputs, preserve JSON types where appropriate; no arbitrary expressions. Inactive branches produce no outputs or HTTP attempts. Conditions use strict typed evaluation; invalid types/missing properties fail rather than choose FALSE.
 - HTTP retries belong to steps; default one attempt, GET only for automated retries in V1; bounded backoff and recorded attempts. Do not invent attempts for legacy rows.

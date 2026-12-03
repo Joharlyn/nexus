@@ -17,7 +17,7 @@ function fixture({requestConfig=config, resolve=async()=>secret, graph, apiId='a
  for(const name of ['markStepRunning','markStepRequestUrl','markStepSucceeded','markStepFailed','markStepSkipped','markPendingStepsSkipped','markExecutionCompleted','markExecutionFailed','recordStepRetryAttempt']) store[name]=async(...args)=>events.push([name,...args]);
  if(attemptPersistence) store.recordStepRetryAttempt=attemptPersistence;
  if(resolve) store.resolveCredential=async lookup=>{lookups.push(lookup);return resolve(lookup);};
- return {run:()=>new ExecutionEngine(store).run('run'),events,lookups,event:(name,id)=>events.find(e=>e[0]===name&&(id===undefined||e[1]===id)),attempts:()=>events.filter(e=>e[0]==='recordStepRetryAttempt')};
+ return {run:()=>new ExecutionEngine(store, (url, init) => fetch(url, init)).run('run'),events,lookups,event:(name,id)=>events.find(e=>e[0]===name&&(id===undefined||e[1]===id)),attempts:()=>events.filter(e=>e[0]==='recordStepRetryAttempt')};
 }
 const res=(status=200,body={ok:true},headers={})=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json',...headers}});
 for(const [value,name,expected] of [[secret,'authorization','Bearer '+token],[{kind:'apiKey',headerName:'x-api-key',value:'synthetic-key-35'},'x-api-key','synthetic-key-35'],[{kind:'basicAuth',username:'test-user-35',password:'test-password-35'},'authorization','Basic '+Buffer.from('test-user-35:test-password-35').toString('base64')]]) {

@@ -1,5 +1,7 @@
 'use client';
 
+import { sessionFetch } from '@/components/session-request';
+
 import Link from 'next/link';
 import {
   FormEvent,
@@ -88,43 +90,21 @@ export default function ApiDetailsPage() {
     useState(false);
   const [error, setError] = useState('');
 
-  function getToken() {
-    return localStorage.getItem('nexus_access_token');
-  }
-
   function handleUnauthorized() {
-    localStorage.removeItem('nexus_access_token');
     router.replace('/login');
   }
 
   useEffect(() => {
     async function loadApiDetails() {
-      const token = getToken();
-
-      if (!token) {
-        router.replace('/login');
-        return;
-      }
-
       try {
         const [apiResponse, endpointsResponse] =
           await Promise.all([
-            fetch(
+            sessionFetch(
               `${process.env.NEXT_PUBLIC_API_URL}/apis/${apiId}`,
-              {
-                headers: {
-                  Authorization: `Bearer ${token}`,
-                },
-              },
             ),
 
-            fetch(
+            sessionFetch(
               `${process.env.NEXT_PUBLIC_API_URL}/apis/${apiId}/endpoints`,
-              {
-                headers: {
-                  Authorization: `Bearer ${token}`,
-                },
-              },
             ),
           ]);
 
@@ -181,23 +161,15 @@ export default function ApiDetailsPage() {
   ) {
     event.preventDefault();
 
-    const token = getToken();
-
-    if (!token) {
-      router.replace('/login');
-      return;
-    }
-
     setError('');
     setIsSubmitting(true);
 
     try {
-      const response = await fetch(
+      const response = await sessionFetch(
         `${process.env.NEXT_PUBLIC_API_URL}/apis/${apiId}/endpoints`,
         {
           method: 'POST',
           headers: {
-            Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
@@ -253,23 +225,15 @@ export default function ApiDetailsPage() {
   ) {
     event.preventDefault();
 
-    const token = getToken();
-
-    if (!token) {
-      router.replace('/login');
-      return;
-    }
-
     setError('');
     setIsSavingApi(true);
 
     try {
-      const response = await fetch(
+      const response = await sessionFetch(
         `${process.env.NEXT_PUBLIC_API_URL}/apis/${apiId}`,
         {
           method: 'PATCH',
           headers: {
-            Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
@@ -313,24 +277,14 @@ export default function ApiDetailsPage() {
       return;
     }
 
-    const token = getToken();
-
-    if (!token) {
-      router.replace('/login');
-      return;
-    }
-
     setError('');
 
     try {
-      const response = await fetch(
+      const response = await sessionFetch(
         `${process.env.NEXT_PUBLIC_API_URL}/apis/${apiId}`,
         {
           method: 'DELETE',
-          headers: {
-            Authorization: `Bearer ${token}`,
           },
-        },
       );
 
       if (response.status === 401) {
@@ -373,22 +327,15 @@ export default function ApiDetailsPage() {
   async function handleUpdateEndpoint(
     endpointId: string,
   ) {
-    const token = getToken();
-
-    if (!token) {
-      router.replace('/login');
-      return;
-    }
 
     setError('');
 
     try {
-      const response = await fetch(
+      const response = await sessionFetch(
         `${process.env.NEXT_PUBLIC_API_URL}/apis/${apiId}/endpoints/${endpointId}`,
         {
           method: 'PATCH',
           headers: {
-            Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
@@ -448,24 +395,14 @@ export default function ApiDetailsPage() {
       return;
     }
 
-    const token = getToken();
-
-    if (!token) {
-      router.replace('/login');
-      return;
-    }
-
     setError('');
 
     try {
-      const response = await fetch(
+      const response = await sessionFetch(
         `${process.env.NEXT_PUBLIC_API_URL}/apis/${apiId}/endpoints/${endpoint.id}`,
         {
           method: 'DELETE',
-          headers: {
-            Authorization: `Bearer ${token}`,
           },
-        },
       );
 
       if (response.status === 401) {

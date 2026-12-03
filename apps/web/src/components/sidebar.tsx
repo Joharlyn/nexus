@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRef, useState } from 'react';
+import { endBrowserSession } from '@/components/session-request';
 
 const navigation = [
   {
@@ -31,12 +32,23 @@ const navigation = [
 ];
 
 export function Sidebar() {
-  const router = useRouter();
-
-  function handleSignOut() {
-    localStorage.removeItem('nexus_access_token');
-
-    router.replace('/login');
+  const pending = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function handleSignOut() {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      await endBrowserSession();
+      window.location.replace('/login');
+    } catch {
+      setError('Sign out could not be confirmed. Try again.');
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
   }
 
   return (
@@ -66,10 +78,12 @@ export function Sidebar() {
           <button
             type="button"
             onClick={handleSignOut}
+            disabled={busy}
             className="mt-6 flex items-center gap-2 px-3 py-2 text-sm text-zinc-500 transition hover:text-white"
           >
-            Sign out
+            {busy ? 'Signing out...' : 'Sign out'}
           </button>
+          {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
     </aside>
   );
 }

@@ -18,6 +18,6 @@ const { PrismaExecutionStore } = require('../../dist/prisma-execution-store.js')
     const row = await db.workflowExecution.findUniqueOrThrow({where:{id},include:{steps:true}});
     assert.equal(row.workspaceId,workspaceId); assert.equal(row.status,'PENDING'); assert.equal(row.steps.length,3);
     const http=row.steps.filter(s=>s.method==='POST'); assert.equal(http.length,1); assert.equal(http[0].url,destination);
-    await new ExecutionEngine(new PrismaExecutionStore(db)).run(id);
+    await new ExecutionEngine(new PrismaExecutionStore(db), (url, init) => fetch(url, init)).run(id);
   } finally { await db.$disconnect(); }
 })().catch(() => { console.error('Synthetic execution child failed.'); process.exitCode=1; });

@@ -11,6 +11,13 @@ import { validateConditionalGraph } from './conditional-graph';
 import { ConditionalExecutionPlan } from './conditional-execution-plan';
 import type { ConditionBranch } from './condition-config';
 import { runWithRetry, type RetryAttemptResult } from './retry-engine';
+import { HttpRequestConfigError } from './http-request-config';
+import { ConditionEvaluationError } from './condition-evaluator';
+import { ConditionConfigError } from './condition-config';
+import { ConditionalGraphError } from './conditional-graph';
+import { DataReferenceError } from './data-reference';
+import { ExecutionContextError } from './execution-context';
+import { OutboundPolicyError } from './outbound-policy-error';
 
 type SnapshotNode = { id: string; type: string; data: JsonObject };
 type SnapshotDefinition = { nodes: SnapshotNode[]; edges: { source: string; target: string; sourceHandle?: string | null }[] };
@@ -30,8 +37,15 @@ export class StepExecutionError extends Error {
   }
 }
 
+// Only this module constructs errors whose messages are safe to persist.
+class SafeStepExecutionError extends StepExecutionError {}
+
+export type HttpTransport = (url: string, init: RequestInit) => Promise<Response>;
+
 export class ExecutionEngine {
-  constructor(private readonly store: ExecutionStore) {}
+  constructor(private readonly store: ExecutionStore, private readonly transport: HttpTransport) {
+    if (typeof transport !== 'function') throw new Error('An explicit HTTP transport is required.');
+  }
 
   async run(executionId: string): Promise<void> {
     const execution = await this.store.findExecution(executionId);
@@ -57,7 +71,7 @@ export class ExecutionEngine {
       }
       for (const step of execution.steps) {
         const node = nodesById.get(step.nodeId);
-        if (!node) throw new StepExecutionError(`Execution step ${step.nodeId} does not exist in the workflow snapshot.`);
+        if (!node) throw new SafeStepExecutionError('Execution step is missing from the workflow snapshot.');
         const activeSources = plan?.activeSources(step.nodeId);
         if (plan && node.type !== 'start' && activeSources!.size === 0) {
           await this.store.markStepSkipped(step.id, new Date(), 'CONDITION_BRANCH_NOT_SELECTED');
@@ -94,7 +108,7 @@ export class ExecutionEngine {
       const finishedAt = new Date();
       await this.store.markPendingStepsSkipped(execution.id, finishedAt);
       await this.store.markExecutionFailed(execution.id,
-        caughtError instanceof Error ? caughtError.message : 'Workflow execution failed.',
+        this.toStepExecutionError(caughtError).message,
         finishedAt, Date.now() - executionStartedMs);
     }
   }
@@ -109,24 +123,24 @@ export class ExecutionEngine {
         return { statusCode: null, output, branch: output.branch };
       }
       case 'end': return { statusCode: null, output: { completed: true, nodeId: node.id, input } };
-      default: throw new StepExecutionError(`Unsupported execution node type: ${node.type}.`);
+      default: throw new SafeStepExecutionError('Unsupported execution node type.');
     }
   }
 
   private async executeHttpRequest(node: SnapshotNode, step: ExecutableStep,
     resolver: DataReferenceResolver, executionId: string): Promise<StepResult> {
-    if (!step.method) throw new StepExecutionError(`HTTP Request step ${step.nodeId} does not contain an HTTP method.`);
+    if (!step.method) throw new SafeStepExecutionError('HTTP Request step does not contain an HTTP method.');
     const config = normalizeHttpRequestConfig(node.data.requestConfig);
     const policy = validateHttpRetryPolicy(step.method, config.retryPolicy);
     if (policy.maxAttempts > 1 && !this.store.recordStepRetryAttempt) {
-      throw new StepExecutionError('Retry-enabled HTTP requests require attempt persistence.');
+      throw new SafeStepExecutionError('Retry-enabled HTTP requests require attempt persistence.');
     }
     let url = step.url;
     let options: ReturnType<typeof buildHttpRequestOptions>;
     if (config.dynamicReferences === true) {
       const { baseUrl, path } = node.data;
       if (typeof baseUrl !== 'string' || typeof path !== 'string' || !baseUrl || !path) {
-        throw new StepExecutionError(`HTTP Request step ${step.nodeId} does not contain endpoint metadata.`);
+        throw new SafeStepExecutionError('HTTP Request step does not contain endpoint metadata.');
       }
       // Resolve from the immutable snapshot, never from a mutable API registry.
       url = buildDynamicHttpRequestUrl(baseUrl, path, config, node.id, resolver);
@@ -134,17 +148,17 @@ export class ExecutionEngine {
       // Persist the actual destination only after all dynamic request fields validate.
       await this.store.markStepRequestUrl(step.id, url);
     } else {
-      if (!url) throw new StepExecutionError(`HTTP Request step ${step.nodeId} does not contain a URL.`);
+      if (!url) throw new SafeStepExecutionError('HTTP Request step does not contain a URL.');
       options = buildHttpRequestOptions(step.method, config);
     }
-    if (!url) throw new StepExecutionError(`HTTP Request step ${step.nodeId} does not contain a URL.`);
+    if (!url) throw new SafeStepExecutionError('HTTP Request step does not contain a URL.');
     // Resolve request fields once; only the actual HTTP exchange may repeat.
     const destination = url;
     const method = step.method;
     const reference = config.credentialReference;
     const apiId = node.data.apiId;
     if (reference && (!this.store.resolveCredential || typeof apiId !== 'string' || !apiId)) {
-      throw new StepExecutionError('Credential resolution is unavailable.');
+      throw new SafeStepExecutionError('Credential resolution is unavailable.');
     }
     const sensitive = new Set<string>();
     const result = await runWithRetry({
@@ -162,16 +176,15 @@ export class ExecutionEngine {
           if (headers.has(header.name)) throw new Error();
           headers.set(header.name, header.value);
           authenticatedOptions = { ...options, headers };
-        } catch { throw new StepExecutionError('Credential is unavailable for this API destination.'); }
+        } catch { throw new SafeStepExecutionError('Credential is unavailable for this API destination.'); }
         try { return await this.executeHttpAttempt(destination, method, authenticatedOptions, [...sensitive]); }
-        catch { throw new StepExecutionError('Authenticated HTTP request failed.'); }
+        catch { throw new SafeStepExecutionError('Authenticated HTTP request failed.'); }
       },
       onAttempt: this.store.recordStepRetryAttempt
         ? async record => {
           try { await this.store.recordStepRetryAttempt!(step.id, record); }
-          catch (error) {
-            if (reference) throw new StepExecutionError('Authenticated HTTP attempt history is unavailable.');
-            throw error;
+          catch {
+            throw new SafeStepExecutionError(reference ? 'Authenticated HTTP attempt history is unavailable.' : 'HTTP attempt history is unavailable.');
           }
         }
         : undefined,
@@ -186,14 +199,14 @@ export class ExecutionEngine {
     const timeout = setTimeout(() => controller.abort(), options.timeoutMs);
     const transportFailure = (error: unknown): RetryAttemptResult<StepResult, StepExecutionError> => {
       if (controller.signal.aborted) return { ok: false, failure: { kind: 'timeout' },
-        value: new StepExecutionError(`HTTP request timed out after ${options.timeoutMs} ms.`) };
+        value: new SafeStepExecutionError(`HTTP request timed out after ${options.timeoutMs} ms.`) };
       return { ok: false, failure: { kind: 'transport', error },
-        value: new StepExecutionError(sensitive ? 'Authenticated HTTP transport failed.' : `HTTP request failed: ${error instanceof Error ? error.message : 'Unknown network error.'}`) };
+        value: new SafeStepExecutionError(sensitive ? 'Authenticated HTTP transport failed.' : error instanceof OutboundPolicyError ? 'HTTP destination is not permitted by the outbound network policy.' : 'HTTP transport failed.') };
     };
     try {
       let response: Response;
       try {
-        response = await fetch(url, {
+        response = await this.transport(url, {
           method, signal: controller.signal, headers: new Headers(options.headers),
           body: options.body, redirect: 'error',
         });
@@ -211,7 +224,7 @@ export class ExecutionEngine {
       // Sanitize body before either persistence or downstream context publication.
       const headers: JsonObject = sensitive ? {} : Object.fromEntries(response.headers.entries());
       if (sensitive) body = sanitizeCredentialBody(body, sensitive);
-      const statusText = sensitive ? '' : response.statusText;
+      const statusText = sensitive || !response.ok ? '' : response.statusText;
       const output: JsonObject = { ok: response.ok, statusCode: response.status,
         statusText, headers, body };
       if (!response.ok) return { ok: false,
@@ -220,7 +233,7 @@ export class ExecutionEngine {
           const raw = response.headers.get('retry-after');
           return raw !== null && sensitive && containsCredentialValue(raw, sensitive) ? 'invalid' : raw;
         })(),
-        value: new StepExecutionError(`HTTP request failed with status ${response.status}${statusText ? ` ${statusText}` : ''}.`, response.status, output) };
+        value: new SafeStepExecutionError(`HTTP request failed with status ${response.status}.`, response.status, output) };
       return { ok: true, value: { output, statusCode: response.status } };
     } finally { clearTimeout(timeout); }
   }
@@ -235,22 +248,22 @@ export class ExecutionEngine {
   }
 
   private parseDefinition(value: JsonValue): SnapshotDefinition {
-    if (!this.isRecord(value)) throw new StepExecutionError('Execution definition snapshot is invalid.');
+    if (!this.isRecord(value)) throw new SafeStepExecutionError('Execution definition snapshot is invalid.');
     if (!Array.isArray(value.nodes) || !Array.isArray(value.edges)) {
-      throw new StepExecutionError('Execution definition snapshot must contain nodes and edges.');
+      throw new SafeStepExecutionError('Execution definition snapshot must contain nodes and edges.');
     }
     const nodes = value.nodes.map((node, index): SnapshotNode => {
       if (!this.isRecord(node) || typeof node.id !== 'string' || typeof node.type !== 'string') {
-        throw new StepExecutionError(`Execution node at index ${index} is invalid.`);
+        throw new SafeStepExecutionError(`Execution node at index ${index} is invalid.`);
       }
       return { id: node.id, type: node.type, data: this.isRecord(node.data ?? null) ? node.data as JsonObject : {} };
     });
     const edges = value.edges.map((edge, index) => {
       if (!this.isRecord(edge) || typeof edge.source !== 'string' || typeof edge.target !== 'string') {
-        throw new StepExecutionError(`Execution edge at index ${index} is invalid.`);
+        throw new SafeStepExecutionError(`Execution edge at index ${index} is invalid.`);
       }
       if (edge.sourceHandle !== undefined && edge.sourceHandle !== null && typeof edge.sourceHandle !== 'string') {
-        throw new StepExecutionError(`Execution edge at index ${index} has an invalid sourceHandle.`);
+        throw new SafeStepExecutionError(`Execution edge at index ${index} has an invalid sourceHandle.`);
       }
       return { source: edge.source, target: edge.target, sourceHandle: edge.sourceHandle };
     });
@@ -258,8 +271,14 @@ export class ExecutionEngine {
   }
 
   private toStepExecutionError(value: unknown): StepExecutionError {
-    if (value instanceof StepExecutionError) return value;
-    return new StepExecutionError(value instanceof Error ? value.message : 'Workflow step execution failed.');
+    if (value instanceof SafeStepExecutionError) return value;
+    // Do not trust even typed errors' message strings: validators can embed
+    // user-controlled node IDs, paths and reference keys, or nested causes.
+    if (value instanceof HttpRequestConfigError) return new SafeStepExecutionError('HTTP request configuration or data reference is invalid.');
+    if (value instanceof ConditionConfigError || value instanceof ConditionEvaluationError) return new SafeStepExecutionError('Condition configuration or evaluation failed.');
+    if (value instanceof ConditionalGraphError) return new SafeStepExecutionError('Conditional workflow graph is invalid.');
+    if (value instanceof DataReferenceError || value instanceof ExecutionContextError) return new SafeStepExecutionError('Workflow data reference or context is unavailable.');
+    return new SafeStepExecutionError('Workflow execution failed.');
   }
 
   private normalizeJsonValue(value: unknown): JsonValue {

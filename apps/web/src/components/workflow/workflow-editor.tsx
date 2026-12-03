@@ -74,7 +74,6 @@ export function WorkflowEditor({
   }), [edges]);
 
   const handleUnauthorized = useCallback(() => {
-    localStorage.removeItem('nexus_access_token');
     router.replace('/login');
   }, [router]);
 

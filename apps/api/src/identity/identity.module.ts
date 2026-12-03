@@ -6,6 +6,9 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { AuthController } from './auth/auth.controller';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import { IdentityService } from './identity.service';
+import { AuthenticationRateLimiter } from './auth/authentication-rate-limit';
+import { AuthenticationRateLimitGuard } from './auth/authentication-rate-limit.guard';
+import { createAccessTokenOptions } from './auth/access-token-policy';
 
 @Module({
   imports: [
@@ -14,12 +17,8 @@ import { IdentityService } from './identity.service';
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        secret: configService.getOrThrow<string>('JWT_SECRET'),
-        signOptions: {
-          expiresIn: '15m',
-        },
-      }),
+      useFactory: (configService: ConfigService) =>
+        createAccessTokenOptions(configService.getOrThrow<unknown>('JWT_SECRET')),
     }),
   ],
 
@@ -28,6 +27,8 @@ import { IdentityService } from './identity.service';
   providers: [
     IdentityService,
     JwtAuthGuard,
+    AuthenticationRateLimitGuard,
+    { provide: AuthenticationRateLimiter, useFactory: () => new AuthenticationRateLimiter() },
   ],
 
   exports: [

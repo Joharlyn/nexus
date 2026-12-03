@@ -20,7 +20,7 @@ function fixture(status = 'PENDING') {
   for (const method of ['markStepRunning', 'markStepRequestUrl', 'markStepSucceeded', 'markStepFailed', 'markStepSkipped', 'markPendingStepsSkipped', 'markExecutionCompleted', 'markExecutionFailed']) {
     store[method] = async (...args) => { events.push([method, ...args]); };
   }
-  return { store, state, events, engine: new ExecutionEngine(store) };
+  return { store, state, events, engine: new ExecutionEngine(store, (url, init) => fetch(url, init)) };
 }
 const mockFetch = t => t.mock.method(globalThis, 'fetch', async () => new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } }));
 
@@ -34,7 +34,7 @@ test('two deliveries reading PENDING concurrently produce only one external POST
     if (++reads === 2) release();
     await barrier; return snapshot;
   };
-  await Promise.all([f.engine.run('run'), new ExecutionEngine(f.store).run('run')]);
+  await Promise.all([f.engine.run('run'), new ExecutionEngine(f.store, (url, init) => fetch(url, init)).run('run')]);
   assert.equal(reads, 2);
   assert.equal(f.events.filter(e => e[0] === 'claim').length, 2);
   assert.equal(fetch.mock.callCount(), 1);

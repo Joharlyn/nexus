@@ -1,4 +1,7 @@
 import 'dotenv/config';
+import { readOutboundPolicy } from './outbound-network-policy';
+import { createSecureHttpTransport } from './secure-http-transport';
+import { runExecutionJob } from './execution-job-boundary';
 
 import {
   Worker,
@@ -46,6 +49,9 @@ function readRedisPort(
 }
 
 async function bootstrap() {
+  const transport = createSecureHttpTransport(readOutboundPolicy(
+    process.env.NODE_ENV, process.env.NEXUS_ALLOW_LOCAL_TEST_HTTP,
+  ));
   const connectionString =
     process.env.DATABASE_URL;
 
@@ -84,6 +90,7 @@ async function bootstrap() {
   const engine =
     new ExecutionEngine(
       store,
+      transport,
     );
 
   const worker =
@@ -91,30 +98,8 @@ async function bootstrap() {
       EXECUTION_QUEUE_NAME,
 
       async (job) => {
-        const executionId =
-          job.data.executionId;
-
-        if (
-          !executionId ||
-          typeof executionId !==
-            'string'
-        ) {
-          throw new Error(
-            'Execution job does not contain a valid executionId.',
-          );
-        }
-
-        console.log(
-          `[Nexus Worker] Processing execution ${executionId}`,
-        );
-
-        await engine.run(
-          executionId,
-        );
-
-        return {
-          executionId,
-        };
+        console.log('[Nexus Worker] Processing execution.');
+        return runExecutionJob(engine, job.data?.executionId);
       },
 
       {
@@ -138,21 +123,19 @@ async function bootstrap() {
 
   worker.on(
     'completed',
-    (job) => {
-      console.log(
-        `[Nexus Worker] Job ${job.id} completed.`,
-      );
+    () => {
+      console.log('[Nexus Worker] Job completed.');
     },
   );
 
   worker.on(
     'failed',
     (
-      job,
+      _job,
       _error,
     ) => {
-      // Raw errors can include driver arguments or request data. Keep only the job ID.
-      console.error(`[Nexus Worker] Job ${job?.id ?? 'unknown'} failed.`);
+      // Do not log raw exceptions or unvalidated job identifiers.
+      console.error('[Nexus Worker] Job failed.');
     },
   );
 
@@ -168,7 +151,7 @@ async function bootstrap() {
   );
 
   console.log(
-    `[Nexus Worker] Redis: ${redisHost}:${redisPort}`,
+    '[Nexus Worker] Redis connection configured.',
   );
 
   console.log(
@@ -211,6 +194,10 @@ async function bootstrap() {
           process.exitCode =
             0;
         },
+        () => {
+          console.error('[Nexus Worker] Shutdown failed.');
+          process.exitCode = 1;
+        },
       );
     },
   );
@@ -224,6 +211,10 @@ async function bootstrap() {
         () => {
           process.exitCode =
             0;
+        },
+        () => {
+          console.error('[Nexus Worker] Shutdown failed.');
+          process.exitCode = 1;
         },
       );
     },

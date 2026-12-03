@@ -133,7 +133,7 @@ test('isolated real Redis outage, recovery, delivery and PostgreSQL compensation
     // Deliberate late delivery: no retry of the creation request.
     await producer.enqueue(outage.id);
     allowedJobs.add(normal.id); allowedJobs.add(outage.id);
-    const engine = new ExecutionEngine(new PrismaExecutionStore(db));
+    const engine = new ExecutionEngine(new PrismaExecutionStore(db), (url, init) => fetch(url, init));
     worker = new Worker(EXECUTION_QUEUE_NAME, async job => {
       assert.ok(allowedJobs.has(job.id), 'Unexpected job on isolated queue');
       assert.equal(job.data.executionId, job.id);
