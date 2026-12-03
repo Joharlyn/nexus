@@ -18,7 +18,8 @@ Ideas Preaprobadas y Lineamientos Generales, pp. 3–4: topic 27 API integration
 | Entregable 5 | 2026-11-25 | HTTP advanced, polling, dynamic references; 223 engine/API tests; fc8b6d2 |
 | Entregable 6 | 2026-12-02 | Conditions, retries, encrypted credentials Phase 3.7 + hotfix; 584 accumulated tests; 73b67e2 |
 | Phase 4.1 | 2026-12-03 | User terminal: 138 API tests incl 15 new analytics tests; committed in 12c19bd |
-| Phase 4.2–4.5 | 2026-12-03 | Analytics API, retry coverage, dashboard and validation; 648/648 fresh regression tests, 5/5 builds; browser and independent SQL checks; consolidated Git checkpoint pending |
+| Phase 4.2–4.5 | 2026-12-03 | Analytics API, retry coverage, dashboard and validation; 648/648 fresh regression tests, 5/5 builds; browser and independent SQL checks; consolidated Git checkpoint 76587ae published |
+| Phase 5.1–5.1.1 | 2026-12-03 | Static audit, queue diagnostic, dependency remediation, final 648/648 tests and 5/5 builds, API coverage and browser smoke; production audit 0, full audit 4 moderate deferred; Git publication pending. See DEPENDENCY_SECURITY_VALIDATION.md |
 
 ## Traceability: original proposal vs current snapshot
 
@@ -31,7 +32,7 @@ Ideas Preaprobadas y Lineamientos Generales, pp. 3–4: topic 27 API integration
 | Async worker, error handling, retries | Present, prior functional evidence |
 | Execution history and diagnostics | Present, prior functional evidence |
 | Encrypted API credentials | Present, Phase 3.8 later completion reported; preserve actual evidence |
-| Analytics | 4.1–4.5 technical validation complete; checkpoint pending. See OBSERVABILITY_ANALYTICS_VALIDATION.md |
+| Analytics | 4.1–4.5 technical validation complete; checkpoint 76587ae published. See OBSERVABILITY_ANALYTICS_VALIDATION.md |
 | Responsive attractive UI/UX | Final visual refinement still to plan; do not conflate functional placeholder with completion |
 | Formal workflow publication | Version schema/snapshots present, formal lifecycle not established as delivered; verify scope |
 | OpenAPI, CI, deployment | Mentioned in original proposal; no CI workflow in snapshot, no confirmed OpenAPI setup or deployed environment; verify commitments |
@@ -54,7 +55,7 @@ Visible format: letter paper, 1-inch digital margins, Times New Roman 12, double
 
 ## Proposed release gates (not historical commitments or phase numbers)
 
-1. Analytics technical acceptance and evidence consolidated; review staged changes and publish checkpoint.
+1. Analytics technical acceptance and evidence consolidated; checkpoint 76587ae published.
 2. Compare proposal vs implemented scope, close or explicitly document approved deviations; review final UI/UX and direct endpoint testing, registration experience, version lifecycle and deployment requirements before expanding.
 3. Validate full system (real PostgreSQL, Redis, worker, frontend; end-to-end flows, regression, access control, synthetic secrets, user evaluation). Review production security limits: SSRF/egress, TLS, key provisioning, token storage, logging, queue/recovery, dependency and performance review. Do not claim production-ready solely from passing tests.
 4. Finish thesis, technical documentation, reproducible setup, user manual, presentation/demo and final release evidence; confirm advisor rubric and full guide. Keep academic progress in parallel, not only after coding.

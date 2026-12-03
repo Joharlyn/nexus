@@ -1,6 +1,6 @@
 # Nexus — Project context
 
-Baseline: 2026-12-03 · `main` · last confirmed published HEAD `12c19bd`; Phase 4.2–4.5 changes validated, consolidated checkpoint pending operator confirmation. See OBSERVABILITY_ANALYTICS_VALIDATION.md.
+Baseline: 2026-12-03 · `main` · last confirmed published HEAD `76587ae`; Phase 4.2–4.5 validated and published; Phase 5.1/5.1.1 local technical acceptance complete; new checkpoint pending. See TECHNICAL_AUDIT_PHASE5.md and DEPENDENCY_SECURITY_VALIDATION.md. See OBSERVABILITY_ANALYTICS_VALIDATION.md.
 
 This is a continuity record, not a production certification or a replacement for the original roadmap or institutional documents. Code assertions are based on the supplied snapshot; historical test results are reported evidence, not fresh executions.
 
@@ -12,7 +12,7 @@ The ITLA project has two parallel deliverables: working application and Trabajo 
 
 ## Architecture
 
-pnpm workspace monorepo. `apps/web`: Next.js 16.3.8, React 19, Tailwind, React Flow. `apps/api`: modular NestJS 12, JWT guards, Prisma 7.10. `apps/worker`: independent TypeScript BullMQ consumer. `packages/database`: generated Prisma client and data access. `packages/execution-engine`: shared graph, HTTP, context, conditional, retry and credential logic. PostgreSQL is authoritative for persisted executions; Redis/BullMQ transports jobs. The API creates a PENDING execution, snapshots the graph, creates steps and queues the execution ID. Worker processes it and updates database. Frontend uses polling, not WebSockets. Preserve asynchronous separation and backward compatibility.
+pnpm workspace monorepo. `apps/web`: Next.js 16.4.5, React 19, Tailwind, React Flow. `apps/api`: modular NestJS core 12.6.3, JWT guards, Prisma 7.10.1. `apps/worker`: independent TypeScript BullMQ consumer. `packages/database`: generated Prisma client and data access. `packages/execution-engine`: shared graph, HTTP, context, conditional, retry and credential logic. PostgreSQL is authoritative for persisted executions; Redis/BullMQ transports jobs. The API creates a PENDING execution, snapshots the graph, creates steps and queues the execution ID. Worker processes it and updates database. Frontend uses polling, not WebSockets. Preserve asynchronous separation and backward compatibility.
 
 Backend modules: Identity, Workspace, API Registry, Workflow, Execution, Credentials, Observability, Prisma. Frontend: /login, /dashboard, /apis, /apis/[id], /credentials, /workflows, /workflows/[id], /executions, /executions/[id], /settings, root redirect. Settings is a placeholder; do not advertise it as complete workspace administration. Registration is available via backend; no dedicated /register page in this snapshot.
 
@@ -21,6 +21,10 @@ Prisma schema: User, Workspace, WorkspaceMember, Api, ApiEndpoint, Credential, W
 ## Analytics (Phase 4)
 
 Authenticated `GET /observability/summary` provides 7d/30d/90d UTC creation-cohort counts, terminal success and measured duration, daily activity, HTTP retry/recovery coverage and bounded recent/failing workflow lists. Current inventory is independent of range. Repeatable Read and server-derived membership preserve a scoped consistent snapshot. Dashboard refreshes on demand; no polling or new dependencies/migrations. 648/648 fresh regression tests and 5/5 builds on 2026-12-03; browser and independent SQL execution metrics validated. Known historical PENDING execution and production-readiness gaps remain. See OBSERVABILITY_ANALYTICS_VALIDATION.md.
+
+## Dependency security (Phase 5.1.1)
+
+Production-only pnpm audit: 0 known advisories; full audit: 4 moderate glob/minimatch advisories deferred to Phase 5.5, no exclusions. Frozen lockfile and 648/648 tests, 5/5 builds and browser smoke passed after dependency changes. API coverage baseline: 73.37% statements, 69.97% branches, 75% functions, 73.05% lines. Existing lint findings unchanged. No runtime/schema changes or production certification. See DEPENDENCY_SECURITY_VALIDATION.md.
 
 ## Invariants
 
