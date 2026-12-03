@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 
 import { PrismaService } from '../prisma/prisma.service';
 import { ApiRegistryService } from './api-registry.service';
@@ -117,6 +117,7 @@ describe('ApiRegistryService', () => {
       expect.objectContaining({
         where: {
           id: 'api-1',
+          workspaceId: 'workspace-1',
         },
         data: {
           name: 'Updated API',
@@ -170,6 +171,7 @@ describe('ApiRegistryService', () => {
     expect(prismaMock.api.delete).toHaveBeenCalledWith({
       where: {
         id: 'api-1',
+        workspaceId: 'workspace-1',
       },
     });
 
@@ -194,5 +196,25 @@ describe('ApiRegistryService', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
 
     expect(prismaMock.api.delete).not.toHaveBeenCalled();
+  });
+  it('denies MEMBER API deletion before the cascading database operation', async () => {
+    prismaMock.workspaceMember.findFirst.mockResolvedValue({workspaceId: 'workspace-1', role: 'MEMBER'});
+    await expect(service.remove('user-1', 'api-1')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prismaMock.api.delete).not.toHaveBeenCalled();
+    expect(prismaMock.api.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('denies MEMBER changes to the API destination', async () => {
+    prismaMock.workspaceMember.findFirst.mockResolvedValue({workspaceId: 'workspace-1', role: 'MEMBER'});
+    await expect(service.update('user-1', 'api-1', {baseUrl: 'https://different.example'})).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prismaMock.api.update).not.toHaveBeenCalled();
+  });
+
+  it('preserves MEMBER edits of ordinary API metadata', async () => {
+    prismaMock.workspaceMember.findFirst.mockResolvedValue({workspaceId: 'workspace-1', role: 'MEMBER'});
+    prismaMock.api.findFirst.mockResolvedValue({id: 'api-1'});
+    prismaMock.api.update.mockResolvedValue({id: 'api-1', name: 'New label'});
+    await expect(service.update('user-1', 'api-1', {name: 'New label'})).resolves.toMatchObject({name: 'New label'});
+    expect(prismaMock.api.update).toHaveBeenCalledWith(expect.objectContaining({where: {id: 'api-1', workspaceId: 'workspace-1'}}));
   });
 });

@@ -8,6 +8,10 @@ import type {
   RetryAttemptRecord,
 } from '@nexus/execution-engine';
 
+import { credentialDestinationOrigin, assertCredentialScope, normalizeCredentialReference } from '@nexus/execution-engine';
+import { importCredentialMasterKey, allowCredentialLocalTestHttp } from '@nexus/execution-engine/credential-encryption';
+import { openStoredCredential } from '@nexus/execution-engine/credential-persistence';
+import { CredentialRepository } from '@nexus/database';
 import { persistRetryAttempt, RetryAttemptPersistenceError } from '@nexus/execution-engine';
 
 import {
@@ -22,6 +26,29 @@ export class PrismaExecutionStore
     private readonly prisma:
       PrismaClient,
   ) {}
+
+  async resolveCredential(lookup: { executionId: string; credentialId: string; apiId: string; destination: string }) {
+    try {
+      const execution = await this.prisma.workflowExecution.findUnique({ where: { id: lookup.executionId },
+        select: { workspaceId: true, triggeredById: true, status: true } });
+      if (!execution || execution.status !== 'RUNNING' || !execution.triggeredById) throw new Error();
+      const member = await this.prisma.workspaceMember.findFirst({ where: { workspaceId: execution.workspaceId,
+        userId: execution.triggeredById, role: 'OWNER' }, select: { role: true } });
+      if (!member || member.role !== 'OWNER') throw new Error();
+      const local = allowCredentialLocalTestHttp(process.env.NODE_ENV, process.env.NEXUS_ALLOW_CREDENTIAL_LOCAL_TEST_HTTP);
+      const origin = credentialDestinationOrigin(lookup.destination, local);
+      const api = await this.prisma.api.findFirst({ where: { id: lookup.apiId, workspaceId: execution.workspaceId },
+        select: { id: true, workspaceId: true, baseUrl: true } });
+      if (!api || api.id !== lookup.apiId || api.workspaceId !== execution.workspaceId || credentialDestinationOrigin(api.baseUrl, local) !== origin) throw new Error();
+      const id = normalizeCredentialReference({ credentialId: lookup.credentialId }).credentialId;
+      const row = await new CredentialRepository(this.prisma).findForUse({ id, workspaceId: execution.workspaceId, apiId: api.id, origin });
+      if (!row) throw new Error();
+      assertCredentialScope({ workspaceId: row.workspaceId, apiId: row.apiId, origin: row.origin }, execution.workspaceId, api.id, lookup.destination, local);
+      const key = await importCredentialMasterKey(process.env.NEXUS_CREDENTIAL_MASTER_KEY);
+      return await openStoredCredential(key, row, { credentialId: id, workspaceId: execution.workspaceId,
+        apiId: api.id, destination: lookup.destination }, local);
+    } catch { throw new Error('Credential is unavailable for this API destination.'); }
+  }
 
   async findExecution(
     executionId: string,

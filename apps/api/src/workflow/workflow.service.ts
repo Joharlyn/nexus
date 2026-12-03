@@ -18,6 +18,7 @@ import {
   validateHttpRequestForExecution,
   type HttpRequestConfig,
 } from '@nexus/execution-engine';
+import { assertWorkflowCredentialAccess } from '../credentials/credential-workflow-access';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateWorkflowDto } from './dto/create-workflow.dto';
 import { UpdateWorkflowDefinitionDto } from './dto/update-workflow-definition.dto';
@@ -270,6 +271,7 @@ export class WorkflowService {
         dto,
       );
 
+    await assertWorkflowCredentialAccess(this.prisma, membership, definition.nodes);
     const validation = validateWorkflowGraph(definition.nodes, definition.edges);
     if (validation.valid) this.validateExecutableHttpNodes(definition.nodes, definition.edges);
     return validation;
@@ -328,6 +330,7 @@ export class WorkflowService {
         dto,
       );
 
+    await assertWorkflowCredentialAccess(this.prisma, membership, definition.nodes);
     return this.prisma.workflowVersion.update({
       where: {
         id: versionId,

@@ -1,0 +1,28 @@
+# Credentials & Secrets Management — V1 design
+
+Status: Phase 3.1 contract and Phase 3.2 encryption primitive and Phase 3.3 schema/persistence adapter implemented; the additive migration was applied and Phase 3.4 adds OWNER-scoped credential management endpoints. Phase 3.5 integrates runtime authorization, header injection and initial response sanitization. Phase 3.6 integrates the UI. Phase 3.7 adds the credential-route exception boundary, owner-only API deletion and destination updates, and native HTTP regression tests. Local application integration testing remains required. See CREDENTIAL_KEY_MANAGEMENT.md. Do not use real credentials until those stages pass integration/security testing.
+
+## Scope
+
+- API key in one of four allowed headers (`x-api-key`, `api-key`, `x-auth-token`, `x-access-token`); Bearer token; Basic authentication (ASCII in V1).
+- One optional literal credential reference per HTTP node, bound to a workspace, API ID and canonical origin (scheme, hostname and port). No credential expressions, query-string secrets, OAuth refresh, arbitrary authentication headers or cookie authentication.
+- HTTPS by default; an explicit server-side development-only opt-in may allow exactly `http://127.0.0.1:4100` for synthetic credentials. Never expose this setting through workflow JSON or accept it from the client; production must reject it.
+- Existing workflows remain unauthenticated unless explicitly configured. Phase 3.5 accepts an optional literal credentialReference in HTTP requestConfig. No secret is accepted in that field.
+
+## Trust boundaries and intended lifecycle
+
+1. The authenticated backend checks workspace membership and OWNER role for credential management and authenticated workflow execution in V1. It derives workspace ID and origin from server-owned API metadata, not a client assertion. Repeat scope checks during save/validate/run and in the worker; reject missing, deleted or mismatched credentials before sending any request. Other workspace members must not gain access to the raw credential via metadata endpoints or logs. Existing workspace-wide visibility of business response data remains a separate authorization concern.
+2. A create/replace request contains the secret over a secure connection; list/read/update responses use explicit metadata projections, never raw secrets or ciphertext. No secret-bearing request logging, validation error echo or browser persistent storage. Never use real credentials in fixtures or documentation.
+3. Encrypt at rest using AES-256-GCM with a fresh random 96-bit nonce per encryption, a 128-bit authentication tag and versioned envelope. Authenticate the credential ID, workspace ID, API ID, canonical origin and kind as associated data. Keep the 32-byte master key outside the DB and source control, in server/worker environment or a secret manager; fail closed if unavailable for credential operations. No fallback key. Hashing is not appropriate because the worker needs the actual value. Key rotation and production key provisioning need an explicit operational procedure; automated rotation is not included in V1.
+4. Store only a literal credential ID reference in workflow definitions and execution snapshots. The worker loads the credential using trusted execution scope and verifies the final resolved URL immediately before use. Decryption stays within the server-side execution path. The worker must not return credentials in input/output, step metadata, queue jobs or error text. Recheck owner, current API origin and credential scope before every HTTP attempt, including retries. Replacement/deletion before the next lookup affects that attempt; an already-started request may finish with its loaded credential. This is not an immediate revocation guarantee for in-flight requests.
+5. Continue rejecting redirects and normal sensitive headers. Inject authentication only in runtime HTTP headers, after dynamic values and URL have been validated. An API origin change must invalidate old binding rather than silently redirect secrets. No URL userinfo. API key headers remain restricted in regular configuration.
+6. Treat remote responses and exceptions as untrusted: before any output enters execution context or storage, remove sensitive headers and detect/redact known credential values, including Basic encoded form and common echo representations; use generic sanitized transport errors for authenticated requests. Fail closed if sanitization cannot be performed safely. Never store raw secret-bearing attempts. Test explicit echoes in JSON keys/values, text, response headers, error/status text and downstream references. Exact-value redaction cannot guarantee prevention of deliberate transformations by an untrusted destination; use trusted APIs and do not claim arbitrary secret-loss prevention. HTTPS/origin binding is not comprehensive SSRF protection; network egress/DNS hardening is a separate release requirement.
+
+## Acceptance gates before delivering Phase 3
+
+- Encryption round trip, tamper rejection, wrong key/AAD rejection and fresh nonce checks.
+- Workspace/API/origin isolation, owner checks, safe metadata projections, deletion and replacement behavior.
+- Authenticated requests for all three schemes using synthetic secrets, including denied mismatched origin, redirect, missing secret and 401 cases.
+- Retry integration (GET only), branch skips without secret lookup, response echo handling and backward-compatible legacy executions.
+- No plaintext secrets in database fields, workflow/execution JSON, attempt records, logs, browser persistence or API metadata responses for the tested cases.
+- Final automated suites, builds, functional tests, migration checks and Git checkpoint.

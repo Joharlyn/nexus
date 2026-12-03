@@ -1,9 +1,11 @@
 import { ValidationPipe } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
+import { HttpAdapterHost, NestFactory } from '@nestjs/core';
+import { CredentialExceptionFilter } from './credentials/credential-exception.filter';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  app.useGlobalFilters(new CredentialExceptionFilter(app.get(HttpAdapterHost).httpAdapter));
 
   app.enableCors({
     origin: 'http://localhost:3000',

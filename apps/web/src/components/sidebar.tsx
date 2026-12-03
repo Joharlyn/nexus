@@ -13,6 +13,10 @@ const navigation = [
     href: '/apis',
   },
   {
+    name: 'Credentials',
+    href: '/credentials',
+  },
+  {
     name: 'Workflows',
     href: '/workflows',
   },

@@ -1,3 +1,4 @@
+import type { CredentialSecret } from './credential-config';
 import type { RetryAttemptRecord } from './retry-engine';
 
 export type JsonPrimitive =
@@ -48,6 +49,9 @@ export type StepFailureUpdate = {
 };
 
 export interface ExecutionStore {
+  /** Server-only capability. Resolve against current owner, API and destination before each HTTP attempt. */
+  resolveCredential?(lookup: { executionId: string; credentialId: string; apiId: string; destination: string }): Promise<CredentialSecret>;
+
   findExecution(
     executionId: string,
   ): Promise<StoredExecution | null>;

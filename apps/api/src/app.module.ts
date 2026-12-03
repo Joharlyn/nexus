@@ -11,6 +11,7 @@ import { WorkflowModule } from './workflow/workflow.module';
 import { ExecutionModule } from './execution/execution.module';
 import { ObservabilityModule } from './observability/observability.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { CredentialsModule } from './credentials/credentials.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { PrismaModule } from './prisma/prisma.module';
     IdentityModule,
     WorkspaceModule,
     ApiRegistryModule,
+    CredentialsModule,
     WorkflowModule,
     ExecutionModule,
     ObservabilityModule,

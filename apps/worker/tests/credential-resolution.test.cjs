@@ -1,0 +1,30 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { randomBytes } = require('node:crypto');
+const { PrismaExecutionStore } = require('../dist/prisma-execution-store.js');
+const { importCredentialMasterKey } = require('@nexus/execution-engine/credential-encryption');
+const { prepareCredentialInsert } = require('@nexus/execution-engine/credential-persistence');
+const secret={kind:'bearerToken',token:'synthetic-worker-token-35'};
+const api={id:'api_1',workspaceId:'ws_1',baseUrl:'https://api.example.test'};
+async function fixture(t) {
+ const keyText=randomBytes(32).toString('base64');
+ const previous=process.env.NEXUS_CREDENTIAL_MASTER_KEY;
+ const previousFlag=process.env.NEXUS_ALLOW_CREDENTIAL_LOCAL_TEST_HTTP;
+ process.env.NEXUS_CREDENTIAL_MASTER_KEY=keyText;
+ delete process.env.NEXUS_ALLOW_CREDENTIAL_LOCAL_TEST_HTTP;
+ t.after(()=>{if(previous===undefined) delete process.env.NEXUS_CREDENTIAL_MASTER_KEY;else process.env.NEXUS_CREDENTIAL_MASTER_KEY=previous;if(previousFlag===undefined)delete process.env.NEXUS_ALLOW_CREDENTIAL_LOCAL_TEST_HTTP;else process.env.NEXUS_ALLOW_CREDENTIAL_LOCAL_TEST_HTTP=previousFlag;});
+ const row={...await prepareCredentialInsert(await importCredentialMasterKey(keyText),'ws_1',api,{name:'Synthetic credential',apiId:api.id,secret}),revision:1,createdAt:new Date(),updatedAt:new Date()};
+ const lookup={executionId:'run_1',credentialId:row.id,apiId:api.id,destination:api.baseUrl+'/items'};
+ const state={execution:{workspaceId:'ws_1',triggeredById:'user_1',status:'RUNNING'},member:{role:'OWNER'},api:{...api},row};
+ const queries=[];
+ const db={workflowExecution:{findUnique:async q=>{queries.push(['execution',q]);return state.execution;}},workspaceMember:{findFirst:async q=>{queries.push(['membership',q]);return state.member;}},api:{findFirst:async q=>{queries.push(['api',q]);return state.api;}},credential:{findFirst:async q=>{queries.push(['credential',q]);return state.row;}}};
+ const store=new PrismaExecutionStore(db);
+ return {store,state,lookup,queries,row};
+}
+const unavailable=/Credential is unavailable for this API destination/;
+test('worker decrypts only exact scoped record and uses trusted execution identity',async t=>{const f=await fixture(t);assert.deepEqual(await f.store.resolveCredential(f.lookup),secret);assert.deepEqual(f.queries[1][1].where,{workspaceId:'ws_1',userId:'user_1',role:'OWNER'});assert.deepEqual(f.queries[3][1].where,{id:f.row.id,workspaceId:'ws_1',apiId:'api_1',origin:api.baseUrl});});
+test('worker rejects nonrunning execution or absent trigger before querying secrets',async t=>{const f=await fixture(t);for(const state of [null,{workspaceId:'ws_1',triggeredById:null,status:'RUNNING'},{workspaceId:'ws_1',triggeredById:'user_1',status:'PENDING'}]){f.state.execution=state;await assert.rejects(f.store.resolveCredential(f.lookup),unavailable);}assert.ok(!f.queries.some(([name])=>name==='credential'));});
+test('worker rejects removed membership and MEMBER role',async t=>{const f=await fixture(t);for(const member of [null,{role:'MEMBER'}]){f.state.member=member;await assert.rejects(f.store.resolveCredential(f.lookup),unavailable);}assert.ok(!f.queries.some(([name])=>name==='credential'));});
+test('worker rejects changed origin and invalid transport before credential lookup',async t=>{const f=await fixture(t);for(const destination of ['https://evil.example.test/items','https://api.example.test:8443/items','http://api.example.test/items','https://user@api.example.test/items'])await assert.rejects(f.store.resolveCredential({...f.lookup,destination}),unavailable);f.state.api={...api,baseUrl:'https://changed.example.test'};await assert.rejects(f.store.resolveCredential(f.lookup),unavailable);assert.ok(!f.queries.some(([name])=>name==='credential'));});
+test('worker rejects deleted or mismatched credential records and AAD tampering',async t=>{const f=await fixture(t);for(const row of [null,{...f.row,id:'other'},{...f.row,workspaceId:'ws_2'},{...f.row,apiId:'api_2'},{...f.row,kind:'basicAuth'}]){f.state.row=row;await assert.rejects(f.store.resolveCredential(f.lookup),unavailable);}});
+test('worker fails closed for missing or incorrect master key',async t=>{const f=await fixture(t);delete process.env.NEXUS_CREDENTIAL_MASTER_KEY;await assert.rejects(f.store.resolveCredential(f.lookup),unavailable);process.env.NEXUS_CREDENTIAL_MASTER_KEY=randomBytes(32).toString('base64');await assert.rejects(f.store.resolveCredential(f.lookup),unavailable);});

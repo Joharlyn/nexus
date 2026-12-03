@@ -42,3 +42,5 @@ export * from './retry-policy-config';
 export * from './retry-error-classification';
 export * from './retry-engine';
 export * from './retry-attempt-persistence';
+
+export * from './credential-config';

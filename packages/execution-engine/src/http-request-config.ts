@@ -1,3 +1,4 @@
+import { normalizeCredentialReference, type CredentialReference } from './credential-config';
 import type { JsonObject, JsonValue } from './types';
 import { normalizeRetryPolicyConfig, validateRetryPolicyForMethod, RetryPolicyConfigError, type RetryPolicyConfig } from './retry-policy-config';
 
@@ -24,6 +25,7 @@ export type HttpRequestConfig = {
   timeoutMs: number;
   dynamicReferences?: boolean;
   retryPolicy?: RetryPolicyConfig;
+  credentialReference?: CredentialReference;
 };
 
 export class HttpRequestConfigError extends Error {
@@ -158,7 +160,7 @@ export function normalizeHttpRequestConfig(value: unknown): HttpRequestConfig {
   if (!isRecord(value)) fail('requestConfig must be an object.');
 
   const allowedFields = new Set([
-    'pathParameters', 'queryParameters', 'headers', 'body', 'timeoutMs', 'dynamicReferences', 'retryPolicy',
+    'pathParameters', 'queryParameters', 'headers', 'body', 'timeoutMs', 'dynamicReferences', 'retryPolicy', 'credentialReference',
   ]);
   if (Object.keys(value).some((key) => !allowedFields.has(key))) {
     fail('requestConfig contains an unsupported field.');
@@ -186,6 +188,13 @@ export function normalizeHttpRequestConfig(value: unknown): HttpRequestConfig {
     if (!descriptor || !('value' in descriptor) || descriptor.value === undefined) fail('retryPolicy must be a JSON object.');
     try { config.retryPolicy = normalizeRetryPolicyConfig(descriptor.value); }
     catch (error) { if (error instanceof RetryPolicyConfigError) fail(error.message); throw error; }
+  }
+
+  if (Object.prototype.hasOwnProperty.call(value, 'credentialReference')) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, 'credentialReference');
+    if (!descriptor || !('value' in descriptor)) fail('Invalid credential reference.');
+    try { config.credentialReference = normalizeCredentialReference(descriptor.value); }
+    catch { fail('Invalid credential reference.'); }
   }
 
   if (value.dynamicReferences !== undefined) {

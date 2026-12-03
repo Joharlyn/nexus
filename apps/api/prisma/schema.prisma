@@ -21,6 +21,12 @@ enum HttpMethod {
   DELETE
 }
 
+enum CredentialKind {
+  apiKey
+  bearerToken
+  basicAuth
+}
+
 enum WorkflowVersionStatus {
   DRAFT
   PUBLISHED
@@ -106,13 +112,33 @@ model Api {
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   createdBy User      @relation("ApiCreatedBy", fields: [createdById], references: [id])
 
-  endpoints ApiEndpoint[]
+  endpoints   ApiEndpoint[]
+  credentials Credential[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([id, workspaceId])
   @@index([workspaceId])
   @@index([createdById])
+}
+
+model Credential {
+  id              String         @id
+  name            String
+  kind            CredentialKind
+  workspaceId     String
+  apiId           String
+  origin          String
+  encryptedSecret Json
+  revision        Int            @default(1)
+
+  api Api @relation(fields: [apiId, workspaceId], references: [id, workspaceId], onDelete: Cascade, onUpdate: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([workspaceId, apiId])
 }
 
 model ApiEndpoint {

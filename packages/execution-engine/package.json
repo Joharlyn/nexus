@@ -8,6 +8,14 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./credential-encryption": {
+      "types": "./dist/credential-encryption.d.ts",
+      "default": "./dist/credential-encryption.js"
+    },
+    "./credential-persistence": {
+      "types": "./dist/credential-persistence.d.ts",
+      "default": "./dist/credential-persistence.js"
     }
   },
   "scripts": {

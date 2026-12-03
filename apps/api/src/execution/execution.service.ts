@@ -11,6 +11,7 @@ import {
 } from '@nexus/database';
 import { ExecutionContext, validateHttpRequestForExecution, HttpRequestConfigError } from '@nexus/execution-engine';
 
+import { assertWorkflowCredentialAccess } from '../credentials/credential-workflow-access';
 import { PrismaService } from '../prisma/prisma.service';
 import { validateWorkflowGraph } from '../workflow/workflow-graph-validator';
 
@@ -149,6 +150,7 @@ export class ExecutionService {
       });
     }
 
+    await assertWorkflowCredentialAccess(this.prisma, membership, definition.nodes);
     const context = new ExecutionContext(definition);
 
     const orderedNodes =

@@ -87,6 +87,9 @@ export class ApiRegistryService {
     dto: UpdateApiDto,
   ) {
     const membership = await this.getMembership(userId);
+    if (dto.baseUrl !== undefined && membership.role !== 'OWNER') {
+      throw new ForbiddenException('Workspace owner access is required to change the API destination.');
+    }
 
     const existingApi = await this.prisma.api.findFirst({
       where: {
@@ -105,6 +108,7 @@ export class ApiRegistryService {
     return this.prisma.api.update({
       where: {
         id: apiId,
+        workspaceId: membership.workspaceId,
       },
       data: {
         ...(dto.name !== undefined && {
@@ -132,6 +136,10 @@ export class ApiRegistryService {
 
   async remove(userId: string, apiId: string) {
     const membership = await this.getMembership(userId);
+    // API deletion cascades to credentials. A MEMBER cannot indirectly revoke them.
+    if (membership.role !== 'OWNER') {
+      throw new ForbiddenException('Workspace owner access is required to delete an API.');
+    }
 
     const existingApi = await this.prisma.api.findFirst({
       where: {
@@ -150,6 +158,7 @@ export class ApiRegistryService {
     await this.prisma.api.delete({
       where: {
         id: apiId,
+        workspaceId: membership.workspaceId,
       },
     });
 

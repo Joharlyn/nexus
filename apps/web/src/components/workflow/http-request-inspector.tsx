@@ -21,6 +21,9 @@ import {
   type RetryPolicyDraft,
 } from './retry-policy-draft';
 
+import { CredentialSelector, useCredentialOptions } from '../credentials/credential-selector';
+import { credentialSelectionError, withCredentialSelection } from '../credentials/credential-client';
+
 const field = 'w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-cyan-500 focus:outline-none';
 const secondary = 'rounded-md border border-zinc-700 px-3 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800 disabled:opacity-40';
 const message = (error: unknown) => error instanceof Error ? error.message : 'Invalid request configuration.';
@@ -146,6 +149,9 @@ function RequestDialog({ node, nodes, edges, onApply, onCancel }: ReferenceGraph
   const method = string(node.data.method);
   const baseUrl = string(node.data.baseUrl);
   const path = string(node.data.path);
+  const [credentialId, setCredentialId] = useState(initial.config.credentialReference?.credentialId ?? '');
+  const credentialOptions = useCredentialOptions(string(node.data.apiId), baseUrl);
+  const credentialError = credentialSelectionError(credentialId, credentialOptions.rows, credentialOptions.loading, credentialOptions.error);
   let retryError = '';
   let retryPreview = previewRetryPolicy(undefined);
   try {
@@ -181,13 +187,14 @@ function RequestDialog({ node, nodes, edges, onApply, onCancel }: ReferenceGraph
     if (routeError) throw new Error(routeError);
     if (!/^\d+$/.test(timeout)) throw new Error('Timeout must be an integer in milliseconds.');
     const retryPolicy = buildRetryPolicyFromDraft(method, retryDraft);
-    const config = normalizeHttpRequestConfig({
+    if (credentialError) throw new Error(credentialError);
+    const config = withCredentialSelection(normalizeHttpRequestConfig({
       ...(retryPolicy ? { retryPolicy } : {}),
       pathParameters: Object.fromEntries(names.map(name => [name, Object.prototype.hasOwnProperty.call(pathParameters, name) ? pathParameters[name] : ''])),
       queryParameters, headers, timeoutMs: Number(timeout),
       ...(dynamicReferences ? { dynamicReferences: true } : {}),
       ...(hasBody ? { body: JSON.parse(bodyText) as unknown } : {}),
-    });
+    }), credentialId);
     buildHttpRequestOptions(method, config);
     return config;
   }
@@ -239,6 +246,7 @@ function RequestDialog({ node, nodes, edges, onApply, onCancel }: ReferenceGraph
           ))}
         </section>
         <Rows title="Query parameters" rows={queryParameters} onChange={setQueryParameters} />
+        <CredentialSelector value={credentialId} options={credentialOptions} selectionError={credentialError} onChange={id => { setCredentialId(id); setApplyError(''); }} />
         <Rows title="Headers" rows={headers} onChange={setHeaders} />
         <p className="-mt-4 text-xs text-zinc-500">Do not enter secrets or authentication credentials. Sensitive headers are restricted.</p>
         <section className="space-y-2">
@@ -311,7 +319,7 @@ function RequestDialog({ node, nodes, edges, onApply, onCancel }: ReferenceGraph
         <p className="text-xs text-zinc-500">Apply changes to the graph, then Save and Validate.</p>
         <div className="flex gap-2">
           <button type="button" className={secondary} onClick={onCancel}>Cancel</button>
-          <button type="button" className="rounded-md bg-cyan-500 px-4 py-2 text-sm font-semibold text-black hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-50" disabled={Boolean(retryError)} onClick={apply}>Apply changes</button>
+          <button type="button" className="rounded-md bg-cyan-500 px-4 py-2 text-sm font-semibold text-black hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-50" disabled={Boolean(retryError || credentialError)} onClick={apply}>Apply changes</button>
         </div>
       </div>
     </dialog>
@@ -327,7 +335,7 @@ export function HttpRequestInspector({ node, nodes, edges, onChange }: Reference
   let summary = 'Default request options';
   try {
     const config = normalizeHttpRequestConfig(node.data.requestConfig);
-    summary = `${config.queryParameters.filter(row => row.enabled).length} query · ${config.headers.filter(row => row.enabled).length} headers · ${config.timeoutMs / 1000}s${config.dynamicReferences ? ' · Dynamic' : ''}${(config.retryPolicy?.maxAttempts ?? 1) > 1 ? ` · ${config.retryPolicy?.maxAttempts} attempts` : ''}`;
+    summary = `${config.queryParameters.filter(row => row.enabled).length} query · ${config.headers.filter(row => row.enabled).length} headers · ${config.timeoutMs / 1000}s${config.dynamicReferences ? ' · Dynamic' : ''}${(config.retryPolicy?.maxAttempts ?? 1) > 1 ? ` · ${config.retryPolicy?.maxAttempts} attempts` : ''}${config.credentialReference ? ' · Authenticated' : ''}`;
   } catch (error) { summary = message(error); }
   return (
     <section className="space-y-3 border-t border-zinc-800 p-4">

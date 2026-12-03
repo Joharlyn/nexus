@@ -1,4 +1,5 @@
 import type { ExecutableStep, ExecutionStore, JsonObject, JsonValue } from './types';
+import { buildCredentialHeader, containsCredentialValue, credentialSensitiveVariants, sanitizeCredentialBody } from './credential-http';
 import { ExecutionContext } from './execution-context';
 import { DataReferenceResolver } from './data-reference-resolver';
 import { normalizeHttpRequestConfig, validateHttpRetryPolicy } from './http-request-config';
@@ -65,7 +66,7 @@ export class ExecutionEngine {
         const stepStartedMs = Date.now();
         await this.store.markStepRunning(step.id, stepStartedAt, input);
         try {
-          const result = await this.executeStep(node, step, input, resolver);
+          const result = await this.executeStep(node, step, input, resolver, execution.id);
           await this.store.markStepSucceeded(step.id, {
             output: result.output, statusCode: result.statusCode,
             finishedAt: new Date(), durationMs: Date.now() - stepStartedMs,
@@ -96,10 +97,10 @@ export class ExecutionEngine {
   }
 
   private async executeStep(node: SnapshotNode, step: ExecutableStep, input: JsonObject,
-    resolver: DataReferenceResolver): Promise<StepResult> {
+    resolver: DataReferenceResolver, executionId: string): Promise<StepResult> {
     switch (node.type) {
       case 'start': return { statusCode: null, output: { started: true, nodeId: node.id } };
-      case 'httpRequest': return this.executeHttpRequest(node, step, resolver);
+      case 'httpRequest': return this.executeHttpRequest(node, step, resolver, executionId);
       case 'condition': {
         const output = evaluateCondition(node.data.conditionConfig, node.id, resolver);
         return { statusCode: null, output, branch: output.branch };
@@ -110,7 +111,7 @@ export class ExecutionEngine {
   }
 
   private async executeHttpRequest(node: SnapshotNode, step: ExecutableStep,
-    resolver: DataReferenceResolver): Promise<StepResult> {
+    resolver: DataReferenceResolver, executionId: string): Promise<StepResult> {
     if (!step.method) throw new StepExecutionError(`HTTP Request step ${step.nodeId} does not contain an HTTP method.`);
     const config = normalizeHttpRequestConfig(node.data.requestConfig);
     const policy = validateHttpRetryPolicy(step.method, config.retryPolicy);
@@ -137,11 +138,39 @@ export class ExecutionEngine {
     // Resolve request fields once; only the actual HTTP exchange may repeat.
     const destination = url;
     const method = step.method;
+    const reference = config.credentialReference;
+    const apiId = node.data.apiId;
+    if (reference && (!this.store.resolveCredential || typeof apiId !== 'string' || !apiId)) {
+      throw new StepExecutionError('Credential resolution is unavailable.');
+    }
+    const sensitive = new Set<string>();
     const result = await runWithRetry({
       method, policy,
-      attempt: () => this.executeHttpAttempt(destination, method, options),
+      attempt: async () => {
+        if (!reference) return this.executeHttpAttempt(destination, method, options);
+        // Never put the injected header into request configuration, input or snapshot.
+        let authenticatedOptions: typeof options;
+        try {
+          const secret = await this.store.resolveCredential!({ executionId, credentialId: reference.credentialId,
+            apiId: apiId as string, destination });
+          const header = buildCredentialHeader(secret);
+          for (const value of credentialSensitiveVariants(header.sensitive)) sensitive.add(value);
+          const headers = new Headers(options.headers);
+          if (headers.has(header.name)) throw new Error();
+          headers.set(header.name, header.value);
+          authenticatedOptions = { ...options, headers };
+        } catch { throw new StepExecutionError('Credential is unavailable for this API destination.'); }
+        try { return await this.executeHttpAttempt(destination, method, authenticatedOptions, [...sensitive]); }
+        catch { throw new StepExecutionError('Authenticated HTTP request failed.'); }
+      },
       onAttempt: this.store.recordStepRetryAttempt
-        ? record => this.store.recordStepRetryAttempt!(step.id, record)
+        ? async record => {
+          try { await this.store.recordStepRetryAttempt!(step.id, record); }
+          catch (error) {
+            if (reference) throw new StepExecutionError('Authenticated HTTP attempt history is unavailable.');
+            throw error;
+          }
+        }
         : undefined,
     });
     if (!result.outcome.ok) throw result.outcome.value;
@@ -149,14 +178,14 @@ export class ExecutionEngine {
   }
 
   private async executeHttpAttempt(url: string, method: string,
-    options: ReturnType<typeof buildHttpRequestOptions>): Promise<RetryAttemptResult<StepResult, StepExecutionError>> {
+    options: ReturnType<typeof buildHttpRequestOptions>, sensitive?: readonly string[]): Promise<RetryAttemptResult<StepResult, StepExecutionError>> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), options.timeoutMs);
     const transportFailure = (error: unknown): RetryAttemptResult<StepResult, StepExecutionError> => {
       if (controller.signal.aborted) return { ok: false, failure: { kind: 'timeout' },
         value: new StepExecutionError(`HTTP request timed out after ${options.timeoutMs} ms.`) };
       return { ok: false, failure: { kind: 'transport', error },
-        value: new StepExecutionError(`HTTP request failed: ${error instanceof Error ? error.message : 'Unknown network error.'}`) };
+        value: new StepExecutionError(sensitive ? 'Authenticated HTTP transport failed.' : `HTTP request failed: ${error instanceof Error ? error.message : 'Unknown network error.'}`) };
     };
     try {
       let response: Response;
@@ -175,13 +204,20 @@ export class ExecutionEngine {
         body = null;
       }
       if (response.ok && controller.signal.aborted) return transportFailure(controller.signal.reason);
-      const headers: JsonObject = Object.fromEntries(response.headers.entries());
+      // Authenticated responses do not publish raw headers or reason phrases.
+      // Sanitize body before either persistence or downstream context publication.
+      const headers: JsonObject = sensitive ? {} : Object.fromEntries(response.headers.entries());
+      if (sensitive) body = sanitizeCredentialBody(body, sensitive);
+      const statusText = sensitive ? '' : response.statusText;
       const output: JsonObject = { ok: response.ok, statusCode: response.status,
-        statusText: response.statusText, headers, body };
+        statusText, headers, body };
       if (!response.ok) return { ok: false,
         failure: { kind: 'http', statusCode: response.status },
-        retryAfter: response.headers.get('retry-after'),
-        value: new StepExecutionError(`HTTP request failed with status ${response.status} ${response.statusText}.`, response.status, output) };
+        retryAfter: (() => {
+          const raw = response.headers.get('retry-after');
+          return raw !== null && sensitive && containsCredentialValue(raw, sensitive) ? 'invalid' : raw;
+        })(),
+        value: new StepExecutionError(`HTTP request failed with status ${response.status}${statusText ? ` ${statusText}` : ''}.`, response.status, output) };
       return { ok: true, value: { output, statusCode: response.status } };
     } finally { clearTimeout(timeout); }
   }

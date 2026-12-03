@@ -149,22 +149,17 @@ async function bootstrap() {
     'failed',
     (
       job,
-      error,
+      _error,
     ) => {
-      console.error(
-        `[Nexus Worker] Job ${job?.id ?? 'unknown'} failed:`,
-        error.message,
-      );
+      // Raw errors can include driver arguments or request data. Keep only the job ID.
+      console.error(`[Nexus Worker] Job ${job?.id ?? 'unknown'} failed.`);
     },
   );
 
   worker.on(
     'error',
-    (error) => {
-      console.error(
-        '[Nexus Worker] BullMQ worker error:',
-        error,
-      );
+    (_error) => {
+      console.error('[Nexus Worker] BullMQ worker error.');
     },
   );
 
@@ -236,11 +231,8 @@ async function bootstrap() {
 }
 
 void bootstrap().catch(
-  (error: unknown) => {
-    console.error(
-      '[Nexus Worker] Failed to start:',
-      error,
-    );
+  (_error: unknown) => {
+    console.error('[Nexus Worker] Failed to start. Check server configuration and dependencies.');
 
     process.exitCode =
       1;
