@@ -1,0 +1,24 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { readRetryHistory, summarizeRetryHistory, retryStopLabel, retryAttemptLabel } = require('../src/components/execution/retry-observability.ts');
+const timing = attempt => ({ attempt, startedAtMs: attempt * 1000, finishedAtMs: attempt * 1000 + 10, durationMs: 10 });
+const success = attempt => ({ ...timing(attempt), outcome: 'success', stopReason: 'success' });
+const failure = (attempt, extra = {}) => ({ ...timing(attempt), outcome: 'failure', classification: { retryable: true, reason: 'http_retryable', statusCode: 503 }, ...extra });
+const retry = attempt => failure(attempt, { nextDelayMs: 250 });
+const step = (retryAttempts, status = 'SUCCESS', nodeType = 'httpRequest') => ({ nodeType, status, retryAttempts });
+
+test('legacy null missing and empty histories do not imply a request count', () => { for (const value of [null, undefined, []]) assert.deepEqual(readRetryHistory(step(value)), {kind:'unavailable'}); });
+test('skipped pending and non-HTTP steps never contribute to attempt metrics', () => { for (const s of [step([success(1)],'SKIPPED'),step([success(1)],'PENDING'),step([success(1)],'SUCCESS','condition')]) assert.equal(readRetryHistory(s).kind,'not_applicable'); });
+test('single successful request is recorded but not recovered', () => assert.deepEqual(readRetryHistory(step([success(1)])), {kind:'recorded',attempts:[success(1)],recovered:false,pendingRetry:false}));
+test('successful step after retries is recovered', () => { const h=readRetryHistory(step([retry(1),retry(2),success(3)])); assert.equal(h.recovered,true); assert.equal(h.attempts.length,3); });
+test('terminal failure after retries is not recovered', () => { const h=readRetryHistory(step([retry(1),failure(2,{stopReason:'attempt_limit'})],'FAILED')); assert.equal(h.recovered,false); assert.equal(h.pendingRetry,false); });
+test('scheduled retry during a running step is not counted as another completed attempt', () => { const s=step([retry(1)],'RUNNING'); assert.equal(readRetryHistory(s).pendingRetry,true); assert.deepEqual(summarizeRetryHistory([s]),{attempts:1,retries:0,recoveredSteps:0,recordedSteps:1,invalidSteps:0}); });
+test('interrupted retry history is retained after a failed step', () => { const h=readRetryHistory(step([retry(1)],'FAILED')); assert.equal(h.kind,'recorded'); assert.equal(h.pendingRetry,true); });
+test('successful HTTP attempt does not imply a successful workflow step', () => assert.equal(readRetryHistory(step([retry(1),success(2)],'FAILED')).recovered,false));
+test('malformed histories are rejected as a whole', () => { for(const value of [{},[{}],[success(2)],[success(1),success(2)],[retry(1),success(3)],Array(5).fill(success(1)),[failure(1,{nextDelayMs:0})]]) assert.equal(readRetryHistory(step(value)).kind,'invalid'); });
+test('shared validation rejects forged classifications', () => assert.equal(readRetryHistory(step([failure(1,{classification:{retryable:true,reason:'http_retryable',statusCode:401},nextDelayMs:250})])).kind,'invalid'));
+test('read projection excludes arbitrary raw response data and never mutates input', () => { const raw={...retry(1),body:{secret:'not displayed'}}; const history=readRetryHistory(step([raw,success(2)])); assert.equal(history.attempts[0].body,undefined); assert.deepEqual(raw.body,{secret:'not displayed'}); });
+test('summary counts only recorded attempts and separates malformed histories', () => assert.deepEqual(summarizeRetryHistory([step([retry(1),success(2)]),step([success(1)]),step([retry(1),failure(2,{stopReason:'attempt_limit'})],'FAILED'),step(null),step([{}]),step([success(1)],'SKIPPED')]),{attempts:5,retries:2,recoveredSteps:1,recordedSteps:3,invalidSteps:1}));
+test('attempt labels distinguish HTTP transport and local timeout', () => { assert.equal(retryAttemptLabel(retry(1)),'HTTP 503'); assert.equal(retryAttemptLabel(success(1)),'Request succeeded'); assert.equal(retryAttemptLabel({...retry(1),classification:{retryable:true,reason:'local_timeout'}}),'Local request timeout'); assert.equal(retryAttemptLabel({...retry(1),classification:{retryable:true,reason:'transient_transport',networkCode:'ECONNRESET'}}),'Transport error: ECONNRESET'); });
+test('all terminal reasons are displayed explicitly', () => { for(const reason of ['success','not_retryable','attempt_limit','retry_after_exceeds_limit','retry_after_invalid']) assert.equal(typeof retryStopLabel(reason),'string'); });
+test('server requested wait and scheduled delay are retained independently', () => { const h=readRetryHistory(step([failure(1,{retryAfterMs:5000,nextDelayMs:6000}),success(2)])); assert.equal(h.attempts[0].retryAfterMs,5000); assert.equal(h.attempts[0].nextDelayMs,6000); });

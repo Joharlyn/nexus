@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useExecutionPolling } from '../../../../components/execution/use-execution-polling';
 import { branchTargets, getSkipExplanation, readConditionDecision, summarizeControlFlow } from '../../../../components/execution/condition-observability';
+import { readRetryHistory, summarizeRetryHistory, retryAttemptLabel, retryStopLabel } from '../../../../components/execution/retry-observability';
 
 type ExecutionStatus =
   | 'PENDING'
@@ -31,6 +32,7 @@ type ExecutionStep = {
   method: string | null;
   url: string | null;
   statusCode: number | null;
+  retryAttempts?: unknown;
 
   input: unknown;
   output: unknown;
@@ -332,6 +334,7 @@ export default function ExecutionDetailPage() {
     ).length;
 
   const controlFlow = summarizeControlFlow(execution.steps);
+  const retrySummary = summarizeRetryHistory(execution.steps);
   const hasConditions = execution.steps.some(step => step.nodeType === 'condition');
 
   return (
@@ -435,6 +438,19 @@ export default function ExecutionDetailPage() {
           <h2 className="text-sm font-semibold text-amber-300">Control flow</h2>
           <p className="mt-2 text-sm text-zinc-400">{controlFlow.trueCount + controlFlow.falseCount} recorded decisions · {controlFlow.trueCount} TRUE · {controlFlow.falseCount} FALSE · {controlFlow.branchSkippedCount} skipped by branch selection</p>
           <p className="mt-2 text-xs text-zinc-500">A FALSE decision is successful evaluation, not a failed step. Counts update as the execution progresses.</p>
+        </section>
+      )}
+
+      {(retrySummary.recordedSteps > 0 || retrySummary.invalidSteps > 0) && (
+        <section className="mt-6 rounded-2xl border border-zinc-800 bg-zinc-950 p-5">
+          <h2 className="text-sm font-semibold text-cyan-300">HTTP attempts & retries</h2>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <SummaryCard label="Recorded attempts" value={`${retrySummary.attempts}`} />
+            <SummaryCard label="Recorded retries" value={`${retrySummary.retries}`} />
+            <SummaryCard label="Recovered steps" value={`${retrySummary.recoveredSteps}`} />
+          </div>
+          <p className="mt-3 text-xs text-zinc-500">Completed, persisted HTTP attempts only. Scheduled retries are not counted until recorded. Historical executions may lack attempt records.</p>
+          {retrySummary.invalidSteps > 0 && <p className="mt-2 text-xs text-amber-300">{retrySummary.invalidSteps} malformed attempt histories excluded from totals.</p>}
         </section>
       )}
 
@@ -684,6 +700,8 @@ function ExecutionStepCard({
         <p className="border-t border-zinc-800 bg-zinc-900/30 px-6 py-4 text-sm text-zinc-400">{skipExplanation}</p>
       )}
 
+      <RetryHistoryPanel step={step} executionStatus={execution.status} />
+
       {step.error && (
         <div className="border-t border-red-950 bg-red-950/20 px-6 py-4">
           <p className="text-sm text-red-300">
@@ -706,6 +724,46 @@ function ExecutionStepCard({
         </div>
       </div>
     </article>
+  );
+}
+
+function RetryHistoryPanel({ step, executionStatus }: { step: ExecutionStep; executionStatus: ExecutionStatus }) {
+  const history = readRetryHistory(step);
+  if (history.kind === 'not_applicable') return null;
+  if (history.kind === 'invalid') return <p className="border-t border-zinc-800 px-6 py-4 text-xs text-amber-300">Attempt history is invalid and cannot be displayed reliably.</p>;
+  if (history.kind !== 'recorded') return (
+    <p className="border-t border-zinc-800 px-6 py-3 text-xs text-zinc-500">
+      {step.status === 'RUNNING' ? 'No completed HTTP attempt recorded yet.' : 'No HTTP attempt records available. This may be a historical execution or a failure before an attempt was recorded.'}
+    </p>
+  );
+  const running = step.status === 'RUNNING' && executionStatus === 'RUNNING';
+  return (
+    <section className="space-y-3 border-t border-zinc-800 px-6 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-sm font-semibold text-zinc-200">HTTP attempt history</h4>
+        <p className="text-xs text-zinc-400">{history.attempts.length} recorded · {history.attempts.length - 1} retries{history.recovered && <span className="ml-2 text-emerald-300">Recovered after retry</span>}</p>
+      </div>
+      <ol className="space-y-2">
+        {history.attempts.map(attempt => (
+          <li key={attempt.attempt} className="rounded-lg border border-zinc-800 bg-zinc-900/30 p-3">
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <span className="font-medium text-zinc-200">Attempt {attempt.attempt}</span>
+              <span className={attempt.outcome === 'success' ? 'text-emerald-300' : 'text-red-300'}>{retryAttemptLabel(attempt)}</span>
+              <span className="ml-auto text-xs text-zinc-400">{formatDuration(attempt.durationMs)}</span>
+            </div>
+            {attempt.outcome === 'failure' && <div className="mt-2 space-y-1 text-xs text-zinc-400">
+              <p>{attempt.classification.retryable ? 'Recoverable failure' : 'Non-recoverable failure'}</p>
+              {attempt.retryAfterMs !== undefined && <p>Server Retry-After: {attempt.retryAfterMs.toLocaleString('en-US')} ms</p>}
+              {attempt.nextDelayMs !== undefined && <p className="text-amber-300">Scheduled next retry delay: {attempt.nextDelayMs.toLocaleString('en-US')} ms</p>}
+              {attempt.stopReason && <p>Stop reason: {retryStopLabel(attempt.stopReason)}</p>}
+            </div>}
+            {attempt.outcome === 'success' && <p className="mt-2 text-xs text-zinc-400">Stop reason: {retryStopLabel(attempt.stopReason)}</p>}
+          </li>
+        ))}
+      </ol>
+      {history.pendingRetry && <p className="text-xs text-amber-300">{running ? 'Another attempt was scheduled; its result has not been recorded yet.' : 'A further retry was scheduled, but no completed attempt was recorded before the step stopped.'}</p>}
+      <p className="text-xs text-zinc-500">Attempt outcomes are separate from the final step status. Delays are scheduled waits, not measured durations.</p>
+    </section>
   );
 }
 

@@ -1,10 +1,11 @@
-import { HttpRequestConfigError, normalizeHttpRequestConfig } from './http-request-config';
+import { HttpRequestConfigError, normalizeHttpRequestConfig, validateHttpRetryPolicy } from './http-request-config';
 
 export function buildHttpRequestOptions(method: string, requestConfig: unknown) {
   const config = normalizeHttpRequestConfig(requestConfig);
   if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
     throw new HttpRequestConfigError('Unsupported HTTP method.');
   }
+  validateHttpRetryPolicy(method, config.retryPolicy);
   const hasBody = Object.prototype.hasOwnProperty.call(config, 'body');
   if (method === 'GET' && hasBody) {
     throw new HttpRequestConfigError('GET requests cannot contain a JSON body. Remove the body before running.');

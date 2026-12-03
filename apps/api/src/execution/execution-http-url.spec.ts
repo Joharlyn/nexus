@@ -144,3 +144,26 @@ describe('ExecutionService HTTP URL preparation', () => {
     expect(queued).toHaveLength(0);
   });
 });
+
+
+describe('ExecutionService retry readiness', () => {
+  it('retains retry policy in the queued snapshot', async () => {
+    const retryPolicy = { maxAttempts: 2, backoff: 'fixed', initialDelayMs: 250, maxDelayMs: 1000 };
+    const { execute, writes, queued } = fixture('/products', { requestConfig: { retryPolicy } });
+    await execute();
+    expect(writes[0].definition.nodes[1].data).toMatchObject({ requestConfig: { retryPolicy } });
+    expect(queued).toEqual(['execution-1']);
+  });
+  it('rejects non-GET retries before creating or queueing', async () => {
+    const { execute, writes, queued } = fixture('/products', { method: 'POST', requestConfig: { retryPolicy: { maxAttempts: 2 } } });
+    await expect(execute()).rejects.toThrow(BadRequestException);
+    expect(writes).toHaveLength(0);
+    expect(queued).toHaveLength(0);
+  });
+  it('rejects malformed retry policies before creating or queueing', async () => {
+    const { execute, writes, queued } = fixture('/products', { requestConfig: { retryPolicy: { maxAttempts: 0 } } });
+    await expect(execute()).rejects.toThrow(BadRequestException);
+    expect(writes).toHaveLength(0);
+    expect(queued).toHaveLength(0);
+  });
+});

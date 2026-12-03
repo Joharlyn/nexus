@@ -1,7 +1,7 @@
 import type { ExecutableStep, ExecutionStore, JsonObject, JsonValue } from './types';
 import { ExecutionContext } from './execution-context';
 import { DataReferenceResolver } from './data-reference-resolver';
-import { normalizeHttpRequestConfig } from './http-request-config';
+import { normalizeHttpRequestConfig, validateHttpRetryPolicy } from './http-request-config';
 import { buildHttpRequestOptions } from './http-request-options';
 import { buildDynamicHttpRequestOptions } from './dynamic-http-options';
 import { buildDynamicHttpRequestUrl } from './dynamic-http-url';
@@ -9,6 +9,7 @@ import { evaluateCondition } from './condition-evaluator';
 import { validateConditionalGraph } from './conditional-graph';
 import { ConditionalExecutionPlan } from './conditional-execution-plan';
 import type { ConditionBranch } from './condition-config';
+import { runWithRetry, type RetryAttemptResult } from './retry-engine';
 
 type SnapshotNode = { id: string; type: string; data: JsonObject };
 type SnapshotDefinition = { nodes: SnapshotNode[]; edges: { source: string; target: string; sourceHandle?: string | null }[] };
@@ -112,6 +113,10 @@ export class ExecutionEngine {
     resolver: DataReferenceResolver): Promise<StepResult> {
     if (!step.method) throw new StepExecutionError(`HTTP Request step ${step.nodeId} does not contain an HTTP method.`);
     const config = normalizeHttpRequestConfig(node.data.requestConfig);
+    const policy = validateHttpRetryPolicy(step.method, config.retryPolicy);
+    if (policy.maxAttempts > 1 && !this.store.recordStepRetryAttempt) {
+      throw new StepExecutionError('Retry-enabled HTTP requests require attempt persistence.');
+    }
     let url = step.url;
     let options: ReturnType<typeof buildHttpRequestOptions>;
     if (config.dynamicReferences === true) {
@@ -129,23 +134,55 @@ export class ExecutionEngine {
       options = buildHttpRequestOptions(step.method, config);
     }
     if (!url) throw new StepExecutionError(`HTTP Request step ${step.nodeId} does not contain a URL.`);
+    // Resolve request fields once; only the actual HTTP exchange may repeat.
+    const destination = url;
+    const method = step.method;
+    const result = await runWithRetry({
+      method, policy,
+      attempt: () => this.executeHttpAttempt(destination, method, options),
+      onAttempt: this.store.recordStepRetryAttempt
+        ? record => this.store.recordStepRetryAttempt!(step.id, record)
+        : undefined,
+    });
+    if (!result.outcome.ok) throw result.outcome.value;
+    return result.outcome.value;
+  }
+
+  private async executeHttpAttempt(url: string, method: string,
+    options: ReturnType<typeof buildHttpRequestOptions>): Promise<RetryAttemptResult<StepResult, StepExecutionError>> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), options.timeoutMs);
+    const transportFailure = (error: unknown): RetryAttemptResult<StepResult, StepExecutionError> => {
+      if (controller.signal.aborted) return { ok: false, failure: { kind: 'timeout' },
+        value: new StepExecutionError(`HTTP request timed out after ${options.timeoutMs} ms.`) };
+      return { ok: false, failure: { kind: 'transport', error },
+        value: new StepExecutionError(`HTTP request failed: ${error instanceof Error ? error.message : 'Unknown network error.'}`) };
+    };
     try {
-      const response = await fetch(url, {
-        method: step.method, signal: controller.signal, headers: options.headers,
-        body: options.body, redirect: 'error',
-      });
-      const body = await this.readResponseBody(response, controller.signal);
+      let response: Response;
+      try {
+        response = await fetch(url, {
+          method, signal: controller.signal, headers: new Headers(options.headers),
+          body: options.body, redirect: 'error',
+        });
+      } catch (error) { return transportFailure(error); }
+      let body: JsonValue;
+      try { body = await this.readResponseBody(response, controller.signal); }
+      catch (error) {
+        // Once an HTTP error status is known it controls retry eligibility, even
+        // if reading its body failed. In particular a 401 cannot become retryable.
+        if (response.ok) return transportFailure(error);
+        body = null;
+      }
+      if (response.ok && controller.signal.aborted) return transportFailure(controller.signal.reason);
       const headers: JsonObject = Object.fromEntries(response.headers.entries());
       const output: JsonObject = { ok: response.ok, statusCode: response.status,
         statusText: response.statusText, headers, body };
-      if (!response.ok) throw new StepExecutionError(`HTTP request failed with status ${response.status} ${response.statusText}.`, response.status, output);
-      return { output, statusCode: response.status };
-    } catch (caughtError) {
-      if (caughtError instanceof StepExecutionError) throw caughtError;
-      if (controller.signal.aborted) throw new StepExecutionError(`HTTP request timed out after ${options.timeoutMs} ms.`);
-      throw new StepExecutionError(`HTTP request failed: ${caughtError instanceof Error ? caughtError.message : 'Unknown network error.'}`);
+      if (!response.ok) return { ok: false,
+        failure: { kind: 'http', statusCode: response.status },
+        retryAfter: response.headers.get('retry-after'),
+        value: new StepExecutionError(`HTTP request failed with status ${response.status} ${response.statusText}.`, response.status, output) };
+      return { ok: true, value: { output, statusCode: response.status } };
     } finally { clearTimeout(timeout); }
   }
 

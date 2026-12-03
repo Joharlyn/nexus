@@ -37,3 +37,8 @@ export * from './http-request-readiness';
 export * from './condition-config';
 export * from './condition-evaluator';
 export * from './conditional-graph';
+
+export * from './retry-policy-config';
+export * from './retry-error-classification';
+export * from './retry-engine';
+export * from './retry-attempt-persistence';

@@ -13,6 +13,7 @@ import {
   normalizeConditionConfig,
   type ConditionConfig,
   normalizeHttpRequestConfig,
+  validateHttpRetryPolicy,
   ExecutionContext,
   validateHttpRequestForExecution,
   type HttpRequestConfig,
@@ -603,6 +604,15 @@ export class WorkflowService {
         throw new BadRequestException(
           `HTTP Request node ${node.id} references an endpoint that does not belong to the selected API.`,
         );
+      }
+
+      // The registry, not client-supplied metadata, determines the allowed method.
+      try { validateHttpRetryPolicy(endpoint.method, node.data.requestConfig?.retryPolicy); }
+      catch (error) {
+        if (error instanceof HttpRequestConfigError) {
+          throw new BadRequestException(`HTTP Request node ${node.id}: ${error.message}`);
+        }
+        throw error;
       }
 
       return {

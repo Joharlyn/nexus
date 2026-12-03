@@ -5,7 +5,10 @@ import type {
   StepFailureUpdate,
   StepSuccessUpdate,
   StoredExecution,
+  RetryAttemptRecord,
 } from '@nexus/execution-engine';
+
+import { persistRetryAttempt, RetryAttemptPersistenceError } from '@nexus/execution-engine';
 
 import {
   Prisma,
@@ -125,6 +128,33 @@ export class PrismaExecutionStore
 
   async markStepRequestUrl(stepId: string, url: string): Promise<void> {
     await this.prisma.workflowExecutionStep.update({ where: { id: stepId }, data: { url } });
+  }
+
+  async recordStepRetryAttempt(stepId: string, record: RetryAttemptRecord): Promise<void> {
+    await persistRetryAttempt({
+      read: async () => {
+        const step = await this.prisma.workflowExecutionStep.findUnique({
+          where: { id: stepId },
+          select: { status: true, nodeType: true, retryAttempts: true },
+        });
+        if (!step || step.status !== 'RUNNING' || step.nodeType !== 'httpRequest') {
+          throw new RetryAttemptPersistenceError('Retry attempts require a running HTTP step.');
+        }
+        return step.retryAttempts;
+      },
+      compareAndSet: async (previous, next) => {
+        const updated = await this.prisma.workflowExecutionStep.updateMany({
+          where: {
+            id: stepId,
+            status: 'RUNNING',
+            nodeType: 'httpRequest',
+            retryAttempts: { equals: previous === null ? Prisma.DbNull : previous as Prisma.InputJsonValue },
+          },
+          data: { retryAttempts: next as Prisma.InputJsonValue },
+        });
+        return updated.count === 1;
+      },
+    }, record);
   }
 
   async markStepSucceeded(

@@ -221,6 +221,7 @@ model WorkflowExecution {
 }
 
 model WorkflowExecutionStep {
+  retryAttempts Json?
   id          String @id @default(cuid())
   executionId String
 

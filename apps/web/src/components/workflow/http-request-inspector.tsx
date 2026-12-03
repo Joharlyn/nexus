@@ -14,6 +14,12 @@ import {
   type HttpRequestConfig,
   type HttpRequestParameter,
 } from '@nexus/execution-engine';
+import {
+  buildRetryPolicyFromDraft,
+  createRetryPolicyDraft,
+  previewRetryPolicy,
+  type RetryPolicyDraft,
+} from './retry-policy-draft';
 
 const field = 'w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-cyan-500 focus:outline-none';
 const secondary = 'rounded-md border border-zinc-700 px-3 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800 disabled:opacity-40';
@@ -133,12 +139,22 @@ function RequestDialog({ node, nodes, edges, onApply, onCancel }: ReferenceGraph
   const [queryParameters, setQueryParameters] = useState(initial.config.queryParameters);
   const [headers, setHeaders] = useState(initial.config.headers);
   const [timeout, setTimeoutValue] = useState(String(initial.config.timeoutMs));
+  const [retryDraft, setRetryDraft] = useState(() => createRetryPolicyDraft(initial.config.retryPolicy));
   const [hasBody, setHasBody] = useState(Object.prototype.hasOwnProperty.call(initial.config, 'body'));
   const [bodyText, setBodyText] = useState(JSON.stringify(initial.config.body, null, 2) ?? '{}');
   const [applyError, setApplyError] = useState('');
   const method = string(node.data.method);
   const baseUrl = string(node.data.baseUrl);
   const path = string(node.data.path);
+  let retryError = '';
+  let retryPreview = previewRetryPolicy(undefined);
+  try {
+    retryPreview = previewRetryPolicy(buildRetryPolicyFromDraft(method, retryDraft));
+  } catch (error) { retryError = message(error); }
+  function editRetry(patch: Partial<RetryPolicyDraft>) {
+    setRetryDraft(current => ({ ...current, ...patch }));
+    setApplyError('');
+  }
   const graph = useMemo(() => {
     try {
       const context = new ExecutionContext({ nodes, edges });
@@ -164,7 +180,9 @@ function RequestDialog({ node, nodes, edges, onApply, onCancel }: ReferenceGraph
   function configuration(): HttpRequestConfig {
     if (routeError) throw new Error(routeError);
     if (!/^\d+$/.test(timeout)) throw new Error('Timeout must be an integer in milliseconds.');
+    const retryPolicy = buildRetryPolicyFromDraft(method, retryDraft);
     const config = normalizeHttpRequestConfig({
+      ...(retryPolicy ? { retryPolicy } : {}),
       pathParameters: Object.fromEntries(names.map(name => [name, Object.prototype.hasOwnProperty.call(pathParameters, name) ? pathParameters[name] : ''])),
       queryParameters, headers, timeoutMs: Number(timeout),
       ...(dynamicReferences ? { dynamicReferences: true } : {}),
@@ -236,8 +254,51 @@ function RequestDialog({ node, nodes, edges, onApply, onCancel }: ReferenceGraph
         <label className="block space-y-2 text-sm font-semibold text-white">
           <span>Timeout (ms)</span>
           <input className={field} type="number" min={1000} max={120000} step={1} value={timeout} onChange={(event) => setTimeoutValue(event.target.value)} />
-          <span className="block text-xs font-normal text-zinc-500">1,000–120,000 ms. Default: 15,000 ms.</span>
+          <span className="block text-xs font-normal text-zinc-500">1,000–120,000 ms per attempt. Default: 15,000 ms.</span>
         </label>
+        <section className="space-y-3 rounded-lg border border-zinc-800 p-4" aria-label="Retry policy">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold text-white">Retry policy</h3>
+            <span className="rounded border border-zinc-700 px-2 py-1 text-xs text-zinc-400">{retryDraft.maxAttempts === '1' ? 'Disabled' : 'Enabled'}</span>
+          </div>
+          <p className="text-xs leading-relaxed text-zinc-400">Retry temporary failures without restarting the workflow. The initial request counts as one attempt.</p>
+          <label className="block space-y-1 text-xs text-zinc-300">
+            <span>Maximum attempts</span>
+            <select className={field} value={retryDraft.maxAttempts} onChange={event => editRetry({ maxAttempts: event.target.value })}>
+              <option value="1">1 — No automatic retries</option>
+              {[2, 3, 4].map(count => <option key={count} value={String(count)} disabled={method !== 'GET'}>{count} total ({count - 1} {count === 2 ? 'retry' : 'retries'})</option>)}
+            </select>
+          </label>
+          {method !== 'GET' && <p className="text-xs leading-relaxed text-amber-300">Automatic retries are only supported for GET requests in V1. Select one attempt to remove an existing retry policy.</p>}
+          {retryDraft.maxAttempts !== '1' && <>
+            <label className="block space-y-1 text-xs text-zinc-300">
+              <span>Backoff strategy</span>
+              <select className={field} value={retryDraft.backoff} onChange={event => editRetry({ backoff: event.target.value === 'fixed' ? 'fixed' : 'exponential' })}>
+                <option value="exponential">Exponential — double each wait</option>
+                <option value="fixed">Fixed — constant wait</option>
+              </select>
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block space-y-1 text-xs text-zinc-300">
+                <span>Initial delay (ms)</span>
+                <input className={field} type="number" min={250} max={30000} step={1} value={retryDraft.initialDelayMs} onChange={event => editRetry({ initialDelayMs: event.target.value })} />
+                <span className="block text-zinc-500">250–30,000 ms</span>
+              </label>
+              <label className="block space-y-1 text-xs text-zinc-300">
+                <span>Maximum delay (ms)</span>
+                <input className={field} type="number" min={250} max={60000} step={1} value={retryDraft.maxDelayMs} onChange={event => editRetry({ maxDelayMs: event.target.value })} />
+                <span className="block text-zinc-500">250–60,000 ms; at least the initial delay</span>
+              </label>
+            </div>
+            {!retryError && <div className="space-y-1 rounded-md border border-zinc-800 bg-zinc-900/50 p-3 text-xs text-zinc-300">
+              <p className="font-semibold text-zinc-200">Planned retry delays</p>
+              <p className="font-mono text-cyan-300">{retryPreview.delaysMs.map((delay, index) => `#${index + 2}: ${delay.toLocaleString('en-US')} ms`).join(' · ')}</p>
+              <p>Total backoff: {retryPreview.totalDelayMs.toLocaleString('en-US')} ms (excluding request durations).</p>
+              <p className="leading-relaxed text-zinc-500">Only recoverable errors qualify. Retry-After may extend a wait or stop retries if it is invalid or exceeds the configured maximum.</p>
+            </div>}
+          </>}
+          {retryError && <p role="alert" className="text-xs text-red-400">{retryError}</p>}
+        </section>
         <section className="space-y-2 rounded-lg border border-zinc-800 bg-zinc-900/50 p-3">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-400">URL preview</h3>
           {deferred ? <p className="text-sm text-cyan-300">Resolved at runtime — reference syntax and dependencies are valid.</p> : preview ? <p className="break-all font-mono text-sm text-cyan-300">{preview}</p> : <p className="text-sm text-amber-300">{previewError}</p>}
@@ -250,7 +311,7 @@ function RequestDialog({ node, nodes, edges, onApply, onCancel }: ReferenceGraph
         <p className="text-xs text-zinc-500">Apply changes to the graph, then Save and Validate.</p>
         <div className="flex gap-2">
           <button type="button" className={secondary} onClick={onCancel}>Cancel</button>
-          <button type="button" className="rounded-md bg-cyan-500 px-4 py-2 text-sm font-semibold text-black hover:bg-cyan-400" onClick={apply}>Apply changes</button>
+          <button type="button" className="rounded-md bg-cyan-500 px-4 py-2 text-sm font-semibold text-black hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-50" disabled={Boolean(retryError)} onClick={apply}>Apply changes</button>
         </div>
       </div>
     </dialog>
@@ -266,7 +327,7 @@ export function HttpRequestInspector({ node, nodes, edges, onChange }: Reference
   let summary = 'Default request options';
   try {
     const config = normalizeHttpRequestConfig(node.data.requestConfig);
-    summary = `${config.queryParameters.filter(row => row.enabled).length} query · ${config.headers.filter(row => row.enabled).length} headers · ${config.timeoutMs / 1000}s${config.dynamicReferences ? ' · Dynamic' : ''}`;
+    summary = `${config.queryParameters.filter(row => row.enabled).length} query · ${config.headers.filter(row => row.enabled).length} headers · ${config.timeoutMs / 1000}s${config.dynamicReferences ? ' · Dynamic' : ''}${(config.retryPolicy?.maxAttempts ?? 1) > 1 ? ` · ${config.retryPolicy?.maxAttempts} attempts` : ''}`;
   } catch (error) { summary = message(error); }
   return (
     <section className="space-y-3 border-t border-zinc-800 p-4">

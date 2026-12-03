@@ -1,3 +1,5 @@
+import type { RetryAttemptRecord } from './retry-engine';
+
 export type JsonPrimitive =
   | string
   | number
@@ -62,6 +64,9 @@ export interface ExecutionStore {
   ): Promise<void>;
 
   markStepRequestUrl(stepId: string, url: string): Promise<void>;
+
+  /** Optional for existing stores; retry-enabled execution must require this capability. */
+  recordStepRetryAttempt?(stepId: string, record: RetryAttemptRecord): Promise<void>;
 
   markStepSucceeded(
     stepId: string,

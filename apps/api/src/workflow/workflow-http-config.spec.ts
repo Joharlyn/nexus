@@ -29,7 +29,7 @@ function definition(extra: Record<string, unknown> = {}) {
   };
 }
 
-function fixture() {
+function fixture(method = 'GET') {
   const writes: unknown[] = [];
   const prisma = {
     workspaceMember: { findFirst: async () => ({ workspaceId: 'workspace-1', role: 'OWNER' }) },
@@ -44,7 +44,7 @@ function fixture() {
     apiEndpoint: {
       findMany: async () => [{
         id: 'endpoint-1', apiId: 'api-1', name: 'Get Product',
-        method: 'GET', path: '/products/:id',
+        method, path: '/products/:id',
         api: { name: 'DummyJSON', baseUrl: 'https://dummyjson.com' },
       }],
     },
@@ -149,5 +149,24 @@ describe('WorkflowService HTTP request configuration', () => {
     const { service } = fixture();
     const draft = definition({ requestConfig: { dynamicReferences: true, pathParameters: { id: '{{nodes.end.output.nodeId}}' } } });
     await expect(service.validateDefinition('user-1', 'workflow-1', 'version-1', draft)).rejects.toThrow(/ancestor/);
+  });
+});
+
+
+describe('WorkflowService retry policy integration', () => {
+  it('normalizes and persists retry policy for GET drafts', async () => {
+    const { service, writes } = fixture();
+    await service.updateDefinition('user-1', 'workflow-1', 'version-1', definition({ requestConfig: { retryPolicy: { maxAttempts: 3 } } }));
+    expect(savedNode(writes).requestConfig).toMatchObject({ retryPolicy: { maxAttempts: 3, backoff: 'exponential', initialDelayMs: 1000, maxDelayMs: 10000 } });
+  });
+  it('rejects retry opt-in on a non-GET registry endpoint despite forged client method', async () => {
+    const { service, writes } = fixture('POST');
+    await expect(service.updateDefinition('user-1', 'workflow-1', 'version-1', definition({ method: 'GET', requestConfig: { retryPolicy: { maxAttempts: 2 } } }))).rejects.toThrow(BadRequestException);
+    expect(writes).toHaveLength(0);
+  });
+  it('rejects malformed retry policies before saving', async () => {
+    const { service, writes } = fixture();
+    await expect(service.updateDefinition('user-1', 'workflow-1', 'version-1', definition({ requestConfig: { retryPolicy: { maxAttempts: 5 } } }))).rejects.toThrow(BadRequestException);
+    expect(writes).toHaveLength(0);
   });
 });

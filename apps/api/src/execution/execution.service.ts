@@ -471,6 +471,7 @@ export class ExecutionService {
               method: true,
               url: true,
               statusCode: true,
+              retryAttempts: true,
 
               input: true,
               output: true,
