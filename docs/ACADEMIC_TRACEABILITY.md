@@ -29,7 +29,7 @@ Ideas Preaprobadas y Lineamientos Generales, pp. 3–4: topic 27 API integration
 |---|---|
 | Register/login, protected access | Backend and login present; password/JWT/session and concurrent registration controls validated, dedicated registration UI still absent; review expected UX |
 | API and endpoint CRUD | Present, prior functional evidence |
-| Endpoint request configuration and standalone endpoint test | Advanced request config exists at workflow node; endpoint model contains method/path/description; no standalone test route in current controller. Decide minimum implementation or transparent approved scope adjustment |
+| Endpoint request configuration and standalone endpoint test | Implemented in 5.4.1: nullable static defaults, authorized single-request testing with shared transport, credential scope, bounded previews and API Registry panel; seven real integration tests and browser smoke passed. Final read-only inventory and Git publication pending; see FUNCTIONAL_SCOPE_COMPLETION.md |
 | Visual Start/HTTP/Condition/End, data mapping, graph validation | Present, prior functional evidence |
 | Async worker, error handling, retries | Present; Phase 5.2 real concurrency, Redis outage, rollback, explicit reconciliation and process-death evidence. No automatic recovery or exactly-once guarantee |
 | Execution history and diagnostics | Present, prior functional evidence |
@@ -65,3 +65,11 @@ Visible format: letter paper, 1-inch digital margins, Times New Roman 12, double
 ## Evidence still to obtain when needed
 
 Safe .env.example templates received separately; original raw Phase 3.8 functional evidence; current consolidated thesis draft (if any); complete institutional guide (missing pages), exact final assignment/rubric and advisor feedback (if any); user evaluation data and instrument; deployment and security validation evidence. Review outstanding evidence before final release and thesis submission.
+
+## Phase 5.4 scope review — 2026-12-03
+
+Phase 5.3 publication confirmed at `38f22ab`. Original proposal section 4 (p. 3) explicitly requires configuring and testing endpoints before workflow use; dedicated registration UI remains absent. Formal publication and settings are proposed product-completion decisions, not explicit standalone section 4 commitments. Section 5 (p. 4) includes OpenAPI, CI, version persistence and Playwright; validate actual release evidence later. See FUNCTIONAL_SCOPE_COMPLETION.md for the proposed acceptance contract. No new functionality or advisor approval is claimed.
+
+## Phase 5.4.1 evidence — 2026-12-04 UTC
+
+Original proposal section 4 p. 3 endpoint configuration and independent testing is implemented and technically validated. Both PostgreSQL instances received the additive nullable defaults migration; main migration counts preserved. Six component builds validated during increments; cumulative 882 tests (880 reproducible + 2 external), including 301 API tests/32 suites, seven real endpoint HTTP/PostgreSQL integration scenarios and 82 web contract tests. Browser evidence shows public endpoint tests, configuration save/reset/clear, required-path validation and mutation confirmation; visible workflow metrics unchanged. Git publication and final read-only inventory pending; joint regression, final UX, deployment and independent user evaluation remain open. No advisor approval or independent user evaluation is inferred from this developer smoke.

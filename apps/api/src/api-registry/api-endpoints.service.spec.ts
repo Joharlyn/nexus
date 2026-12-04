@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
@@ -138,6 +139,9 @@ describe('ApiEndpointsService', () => {
     prismaMock.apiEndpoint.findFirst.mockResolvedValue({
       id: 'endpoint-1',
       apiId: 'api-1',
+      method: 'GET',
+      path: '/products',
+      requestConfig: null,
     });
 
     prismaMock.apiEndpoint.update.mockResolvedValue({
@@ -175,6 +179,7 @@ describe('ApiEndpointsService', () => {
       expect.objectContaining({
         where: {
           id: 'endpoint-1',
+          apiId: 'api-1',
         },
         data: {
           name: 'List All Products',
@@ -191,6 +196,9 @@ describe('ApiEndpointsService', () => {
     prismaMock.apiEndpoint.findFirst.mockResolvedValue({
       id: 'endpoint-1',
       apiId: 'api-1',
+      method: 'GET',
+      path: '/products',
+      requestConfig: null,
     });
 
     prismaMock.apiEndpoint.delete.mockResolvedValue({
@@ -289,6 +297,9 @@ describe('ApiEndpointsService', () => {
     prismaMock.apiEndpoint.findFirst.mockResolvedValue({
       id: 'endpoint-1',
       apiId: 'api-1',
+      method: 'GET',
+      path: '/products',
+      requestConfig: null,
     });
 
     const duplicateError = Object.assign(
@@ -321,5 +332,52 @@ describe('ApiEndpointsService', () => {
     ).rejects.toBeInstanceOf(
       ConflictException,
     );
+  });
+
+  it('persists normalized optional endpoint defaults on create', async () => {
+    prismaMock.apiEndpoint.create.mockResolvedValue({id:'endpoint-1'});
+    await service.create('user-1','api-1',{name:'Products',method:'GET',path:'/products/:id',requestConfig:{pathParameters:{id:'5'},queryParameters:[{key:'limit',value:'2'}]}});
+    expect(prismaMock.apiEndpoint.create).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({requestConfig:{pathParameters:{id:'5'},queryParameters:[{key:'limit',value:'2',enabled:true}],headers:[],timeoutMs:15000}}),select:expect.objectContaining({requestConfig:true})}));
+  });
+
+  it('rejects invalid defaults before creating any endpoint', async () => {
+    await expect(service.create('user-1','api-1',{name:'Products',method:'GET',path:'/products',requestConfig:{body:null}})).rejects.toBeInstanceOf(BadRequestException);
+    expect(prismaMock.apiEndpoint.create).not.toHaveBeenCalled();
+  });
+
+  it('atomically compares the prior endpoint metadata and configuration on config edits', async () => {
+    prismaMock.apiEndpoint.findFirst.mockResolvedValue({id:'endpoint-1',apiId:'api-1',method:'GET',path:'/products',requestConfig:null});
+    prismaMock.apiEndpoint.update.mockResolvedValue({id:'endpoint-1'});
+    await service.update('user-1','api-1','endpoint-1',{requestConfig:{timeoutMs:30000}});
+    expect(prismaMock.apiEndpoint.update).toHaveBeenCalledWith(expect.objectContaining({where:{id:'endpoint-1',apiId:'api-1',method:'GET',path:'/products',requestConfig:{equals:Prisma.DbNull}},data:{requestConfig:{pathParameters:{},queryParameters:[],headers:[],timeoutMs:30000}}}));
+  });
+
+  it('rejects a changed method or route incompatible with retained defaults', async () => {
+    prismaMock.apiEndpoint.findFirst.mockResolvedValue({id:'endpoint-1',apiId:'api-1',method:'POST',path:'/products/:id',requestConfig:{body:{x:1},pathParameters:{id:'5'}}});
+    await expect(service.update('user-1','api-1','endpoint-1',{method:'GET'})).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.update('user-1','api-1','endpoint-1',{path:'/other'})).rejects.toBeInstanceOf(BadRequestException);
+    expect(prismaMock.apiEndpoint.update).not.toHaveBeenCalled();
+  });
+
+  it('clears saved defaults explicitly using database NULL while updating metadata', async () => {
+    const old = {body:{x:1},pathParameters:{id:'5'}};
+    prismaMock.apiEndpoint.findFirst.mockResolvedValue({id:'endpoint-1',apiId:'api-1',method:'POST',path:'/products/:id',requestConfig:old});
+    prismaMock.apiEndpoint.update.mockResolvedValue({id:'endpoint-1'});
+    await service.update('user-1','api-1','endpoint-1',{method:'GET',path:'/products',requestConfig:null});
+    expect(prismaMock.apiEndpoint.update).toHaveBeenCalledWith(expect.objectContaining({where:expect.objectContaining({requestConfig:{equals:old}}),data:{method:'GET',path:'/products',requestConfig:Prisma.DbNull}}));
+  });
+
+  it('does not allow a configuration edit outside the authenticated workspace', async () => {
+    prismaMock.api.findFirst.mockResolvedValue(null);
+    await expect(service.update('user-1','foreign-api','endpoint-1',{requestConfig:{}})).rejects.toBeInstanceOf(NotFoundException);
+    expect(prismaMock.apiEndpoint.update).not.toHaveBeenCalled();
+  });
+
+  it('reports a lost optimistic update as a safe conflict', async () => {
+    prismaMock.apiEndpoint.findFirst.mockResolvedValue({id:'endpoint-1',apiId:'api-1',method:'GET',path:'/products',requestConfig:null});
+    const lost = Object.assign(new Error('synthetic private database details'),{code:'P2025'});
+    Object.setPrototypeOf(lost,Prisma.PrismaClientKnownRequestError.prototype);
+    prismaMock.apiEndpoint.update.mockRejectedValue(lost);
+    await expect(service.update('user-1','api-1','endpoint-1',{requestConfig:{}})).rejects.toThrow('The endpoint changed or was removed. Reload it before saving.');
   });
 });

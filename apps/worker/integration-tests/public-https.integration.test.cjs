@@ -1,8 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createSecureHttpTransport } = require('../dist/secure-http-transport.js');
-const { readOutboundPolicy } = require('../dist/outbound-network-policy.js');
+const { createSecureHttpTransport } = require('@nexus/secure-http');
+const { readOutboundPolicy } = require('@nexus/secure-http');
 // External network diagnostic, explicitly invoked separately. No credentials or private data.
 const transport = createSecureHttpTransport(readOutboundPolicy('production', undefined));
 const init = () => ({ method: 'GET', redirect: 'error', signal: AbortSignal.timeout(15000) });

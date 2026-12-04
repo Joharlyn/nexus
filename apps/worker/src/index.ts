@@ -1,6 +1,5 @@
 import 'dotenv/config';
-import { readOutboundPolicy } from './outbound-network-policy';
-import { createSecureHttpTransport } from './secure-http-transport';
+import { readOutboundPolicy, createSecureHttpTransport } from '@nexus/secure-http';
 import { runExecutionJob } from './execution-job-boundary';
 
 import {

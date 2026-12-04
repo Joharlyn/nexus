@@ -1,9 +1,11 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@nexus/database';
+import { normalizeEndpointRequestConfig } from '@nexus/execution-engine';
 
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateApiEndpointDto } from './dto/create-api-endpoint.dto';
@@ -28,6 +30,9 @@ export class ApiEndpointsService {
           path: dto.path.trim(),
           description: dto.description?.trim() || null,
           apiId: api.id,
+          ...(dto.requestConfig !== undefined && {
+            requestConfig: this.toStoredConfig(dto.method, dto.path.trim(), dto.requestConfig),
+          }),
         },
         select: {
           id: true,
@@ -35,6 +40,7 @@ export class ApiEndpointsService {
           method: true,
           path: true,
           description: true,
+          requestConfig: true,
           apiId: true,
           createdAt: true,
           updatedAt: true,
@@ -67,6 +73,7 @@ export class ApiEndpointsService {
         method: true,
         path: true,
         description: true,
+        requestConfig: true,
         apiId: true,
         createdAt: true,
         updatedAt: true,
@@ -97,6 +104,7 @@ export class ApiEndpointsService {
         method: true,
         path: true,
         description: true,
+        requestConfig: true,
         apiId: true,
         createdAt: true,
         updatedAt: true,
@@ -116,12 +124,25 @@ export class ApiEndpointsService {
     endpointId: string,
     dto: UpdateApiEndpointDto,
   ) {
-    await this.findOne(userId, apiId, endpointId);
+    const existing = await this.findOne(userId, apiId, endpointId);
+    const affectsConfig = dto.method !== undefined || dto.path !== undefined || dto.requestConfig !== undefined;
+    const nextMethod = dto.method ?? existing.method;
+    const nextPath = dto.path === undefined ? existing.path : dto.path.trim();
+    const nextConfig = dto.requestConfig === undefined ? existing.requestConfig : dto.requestConfig;
+    // Validate the effective configuration, not only the supplied fields. Compare the
+    // observed method/path/config atomically so a concurrent edit cannot invalidate it.
+    const storedConfig = affectsConfig ? this.toStoredConfig(nextMethod, nextPath, nextConfig) : undefined;
 
     try {
       return await this.prisma.apiEndpoint.update({
         where: {
           id: endpointId,
+          apiId: existing.apiId,
+          ...(affectsConfig && {
+            method: existing.method,
+            path: existing.path,
+            requestConfig: { equals: existing.requestConfig === null ? Prisma.DbNull : existing.requestConfig as Prisma.InputJsonValue },
+          }),
         },
         data: {
           ...(dto.name !== undefined && {
@@ -139,6 +160,7 @@ export class ApiEndpointsService {
           ...(dto.description !== undefined && {
             description: dto.description.trim() || null,
           }),
+          ...(dto.requestConfig !== undefined && { requestConfig: storedConfig }),
         },
         select: {
           id: true,
@@ -146,6 +168,7 @@ export class ApiEndpointsService {
           method: true,
           path: true,
           description: true,
+          requestConfig: true,
           apiId: true,
           createdAt: true,
           updatedAt: true,
@@ -161,6 +184,9 @@ export class ApiEndpointsService {
         );
       }
 
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        throw new ConflictException('The endpoint changed or was removed. Reload it before saving.');
+      }
       throw error;
     }
   }
@@ -181,6 +207,15 @@ export class ApiEndpointsService {
     return {
       message: 'API endpoint deleted successfully.',
     };
+  }
+
+  private toStoredConfig(method: string, path: string, value: unknown): Prisma.InputJsonObject | typeof Prisma.DbNull {
+    if (value === null) return Prisma.DbNull;
+    try {
+      return normalizeEndpointRequestConfig(method, path, value) as Prisma.InputJsonObject;
+    } catch {
+      throw new BadRequestException('Invalid standalone endpoint request configuration.');
+    }
   }
 
   private async getAccessibleApi(

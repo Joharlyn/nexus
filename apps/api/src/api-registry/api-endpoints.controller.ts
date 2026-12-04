@@ -1,8 +1,10 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -13,6 +15,8 @@ import { Request } from 'express';
 
 import { JwtAuthGuard } from '../identity/auth/jwt-auth.guard';
 import { ApiEndpointsService } from './api-endpoints.service';
+import { EndpointTestService } from './endpoint-test.service';
+import { TestApiEndpointDto } from './dto/test-api-endpoint.dto';
 import { CreateApiEndpointDto } from './dto/create-api-endpoint.dto';
 import { UpdateApiEndpointDto } from './dto/update-api-endpoint.dto';
 
@@ -28,6 +32,7 @@ interface AuthenticatedRequest extends Request {
 export class ApiEndpointsController {
   constructor(
     private readonly apiEndpointsService: ApiEndpointsService,
+    private readonly endpointTestService: EndpointTestService,
   ) {}
 
   @Post()
@@ -65,6 +70,20 @@ export class ApiEndpointsController {
       apiId,
       endpointId,
     );
+  }
+
+  @Post(':endpointId/test')
+  @HttpCode(200)
+  test(
+    @Req() request: AuthenticatedRequest,
+    @Param('apiId') apiId: string,
+    @Param('endpointId') endpointId: string,
+    @Body() dto: TestApiEndpointDto,
+  ) {
+    if (!request.body || typeof request.body !== 'object' || Array.isArray(request.body)) {
+      throw new BadRequestException('Invalid endpoint test request.');
+    }
+    return this.endpointTestService.test(request.user.sub, apiId, endpointId, dto);
   }
 
   @Patch(':endpointId')

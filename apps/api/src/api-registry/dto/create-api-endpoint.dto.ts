@@ -1,4 +1,5 @@
 import {
+  Allow,
   IsEnum,
   IsOptional,
   IsString,
@@ -30,4 +31,7 @@ export class CreateApiEndpointDto {
   @IsString()
   @MaxLength(500)
   description?: string;
+  // Validated against the shared static contract and registered method/path by the service.
+  @Allow()
+  requestConfig?: unknown;
 }

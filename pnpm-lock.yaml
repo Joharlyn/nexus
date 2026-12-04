@@ -199,6 +199,9 @@ importers:
       '@nexus/execution-engine':
         specifier: workspace:*
         version: link:../../packages/execution-engine
+      '@nexus/secure-http':
+        specifier: workspace:*
+        version: link:../../packages/secure-http
       '@prisma/adapter-pg':
         specifier: 7.10.1
         version: 7.10.1
@@ -345,6 +348,9 @@ importers:
       '@nexus/execution-engine':
         specifier: workspace:*
         version: link:../../packages/execution-engine
+      '@nexus/secure-http':
+        specifier: workspace:*
+        version: link:../../packages/secure-http
       '@prisma/adapter-pg':
         specifier: 7.10.1
         version: 7.10.1
@@ -392,6 +398,19 @@ importers:
       typescript:
         specifier: ^6.0.2
         version: 6.0.3
+
+  packages/secure-http:
+    dependencies:
+      '@nexus/execution-engine':
+        specifier: workspace:*
+        version: link:../execution-engine
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.3
+        version: 26.6.3
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
 
 packages:
 

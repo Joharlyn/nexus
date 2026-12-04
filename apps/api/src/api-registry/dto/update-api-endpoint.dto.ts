@@ -1,6 +1,7 @@
 import {
+  Allow,
   IsEnum,
-  IsOptional,
+  ValidateIf,
   IsString,
   MaxLength,
   MinLength,
@@ -10,17 +11,17 @@ import {
 import { HttpMethod } from '@nexus/database';
 
 export class UpdateApiEndpointDto {
-  @IsOptional()
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsString()
   @MinLength(2)
   @MaxLength(100)
   name?: string;
 
-  @IsOptional()
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsEnum(HttpMethod)
   method?: HttpMethod;
 
-  @IsOptional()
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsString()
   @MinLength(1)
   @MaxLength(500)
@@ -29,8 +30,11 @@ export class UpdateApiEndpointDto {
   })
   path?: string;
 
-  @IsOptional()
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsString()
   @MaxLength(500)
   description?: string;
+  // Validated against the shared static contract and registered method/path by the service.
+  @Allow()
+  requestConfig?: unknown;
 }

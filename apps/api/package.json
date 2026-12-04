@@ -27,6 +27,7 @@
     "@nestjs/platform-express": "12.6.3",
     "@nexus/database": "workspace:*",
     "@nexus/execution-engine": "workspace:*",
+    "@nexus/secure-http": "workspace:*",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "bcryptjs": "^3.0.3",

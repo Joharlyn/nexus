@@ -28,6 +28,7 @@ export type {
 export * from './http-request-config';
 export * from './http-request-url';
 export * from './http-request-options';
+export * from './endpoint-request-config';
 export * from './data-reference';
 export * from './execution-context';
 export * from './data-reference-resolver';

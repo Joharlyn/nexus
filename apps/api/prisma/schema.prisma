@@ -147,6 +147,7 @@ model ApiEndpoint {
   method      HttpMethod
   path        String
   description String?
+  requestConfig Json?
 
   apiId String
 

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { isPublicAddress, planOutboundDestination, readOutboundPolicy, validateResolvedAddresses, OutboundPolicyError } = require('../dist/outbound-network-policy.js');
+const { isPublicAddress, planOutboundDestination, readOutboundPolicy, validateResolvedAddresses, OutboundPolicyError } = require('@nexus/secure-http');
 const policy = readOutboundPolicy('production', undefined);
 const local = readOutboundPolicy('development', 'true');
 const deny = (url, config = policy) => assert.throws(() => planOutboundDestination(url, config), OutboundPolicyError);

@@ -16,6 +16,7 @@
   "dependencies": {
     "@nexus/database": "workspace:*",
     "@nexus/execution-engine": "workspace:*",
+    "@nexus/secure-http": "workspace:*",
     "@prisma/adapter-pg": "7.10.1",
     "bullmq": "^6.7.7",
     "dotenv": "17.3.1",

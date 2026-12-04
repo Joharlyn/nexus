@@ -61,3 +61,7 @@ export async function prepareCredentialReplacement(key: CryptoKey, row: Credenti
   if (secret.kind !== row.kind) throw new CredentialPersistenceError('Credential kind cannot be changed.');
   return encryptCredential(key, scope, secret, allowLocalTestHttp);
 }
+
+// Reuse the engine's known-value credential header and response filtering helpers
+// through this existing server-side entry point; never expose secrets to the browser.
+export { buildCredentialHeader, credentialSensitiveVariants, containsCredentialValue } from './credential-http';

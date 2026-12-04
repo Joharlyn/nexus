@@ -1,6 +1,7 @@
 'use client';
 
 import { sessionFetch } from '@/components/session-request';
+import { EndpointTestPanel } from '@/components/endpoints/endpoint-test-panel';
 
 import Link from 'next/link';
 import {
@@ -36,6 +37,7 @@ type ApiEndpoint = {
   path: string;
   description: string | null;
   apiId: string;
+  requestConfig?: unknown;
   createdAt: string;
   updatedAt: string;
 };
@@ -56,6 +58,7 @@ export default function ApiDetailsPage() {
 
   const [api, setApi] = useState<Api | null>(null);
   const [endpoints, setEndpoints] = useState<ApiEndpoint[]>([]);
+  const [testingEndpointId, setTestingEndpointId] = useState<string | null>(null);
 
   const [endpointName, setEndpointName] = useState('');
   const [endpointMethod, setEndpointMethod] =
@@ -355,14 +358,14 @@ export default function ApiDetailsPage() {
 
       if (response.status === 409) {
         setError(
-          'An endpoint with this method and path already exists.',
+          'Endpoint changed or this method and path already exists. Reload before retrying.',
         );
         return;
       }
 
       if (!response.ok) {
         setError(
-          'Unable to update endpoint.',
+          'Unable to update endpoint. Clear incompatible saved request defaults before changing method or path.',
         );
         return;
       }
@@ -435,8 +438,16 @@ export default function ApiDetailsPage() {
     );
   }
 
-  if (!api) {
+  if (!api || api.id !== apiId) {
     return null;
+  }
+
+  const testingEndpoint = endpoints.find(endpoint => endpoint.id === testingEndpointId && endpoint.apiId === apiId);
+  if (testingEndpoint) {
+    return <EndpointTestPanel key={`${apiId}:${testingEndpoint.id}:${testingEndpoint.method}:${testingEndpoint.path}:${api.baseUrl}`}
+      target={testingEndpoint} baseUrl={api.baseUrl} onClose={() => setTestingEndpointId(null)}
+      onSaved={(requestConfig, updatedAt) => setEndpoints(current => current.map(endpoint =>
+        endpoint.id === testingEndpoint.id ? { ...endpoint, requestConfig, updatedAt } : endpoint))} />;
   }
 
   return (
@@ -842,7 +853,12 @@ export default function ApiDetailsPage() {
                           )}
                         </div>
 
-                        <div className="flex shrink-0 gap-2">
+                        <div className="flex shrink-0 flex-wrap gap-2">
+                          <button type="button" disabled={isSubmitting || isSavingApi || editingApi || editingEndpointId !== null}
+                            onClick={() => setTestingEndpointId(endpoint.id)}
+                            className="rounded-lg border border-zinc-700 px-3 py-2 text-xs text-zinc-200 transition hover:bg-zinc-900 disabled:opacity-50">
+                            Test endpoint
+                          </button>
                           <button
                             type="button"
                             onClick={() =>
