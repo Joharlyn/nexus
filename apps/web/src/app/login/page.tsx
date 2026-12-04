@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { createBrowserSession, clearLegacySession, SignInRateLimitError } from '@/components/session-request';
 
@@ -110,6 +111,10 @@ export default function LoginPage() {
             {isLoading ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
+
+        <p className="mt-6 text-center text-sm text-zinc-400">
+          New to Nexus? <Link href="/register" className="font-medium text-white underline underline-offset-4">Create an account</Link>
+        </p>
 
         <p className="mt-6 text-center text-xs text-zinc-600">
           Nexus API Integration & Workflow Orchestration Platform
