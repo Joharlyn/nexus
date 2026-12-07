@@ -10,7 +10,7 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
 overrides:
-  "cross-spawn@>=7.0.0 <7.1.0": "7.1.0"
+  "cross-spawn@>=7.0.0 <7.1.1": "7.1.1"
   "@prisma/config@7.10.1>effect": "3.22.1"
   "qs@6.16.0": "6.16.1"
   "body-parser@>=2.0.0 <2.4.0": "2.4.0"
