@@ -25,9 +25,9 @@ function fixture(initial: Definition = definition()) {
   let stored = initial;
   const prisma = {
     workspaceMember: { findFirst: async () => ({ workspaceId: 'w', role: 'OWNER' }) },
-    workflow: { findFirst: async () => ({ id: 'wf', workspaceId: 'w', versions: [{ id: 'v', definition: stored }] }) },
+    workflow: { findFirst: async () => ({ id: 'wf', workspaceId: 'w', versions: [{ id: 'v', status: 'PUBLISHED', definition: stored }] }) },
     workflowVersion: {
-      findFirst: async () => ({ id: 'v', status: 'DRAFT', version: 1 }),
+      findFirst: async () => ({ id: 'v', status: 'DRAFT', version: 1, revision: 0 }),
       update: async (args: { data: { definition: Definition } }) => { stored = args.data.definition; writes.push(stored); return { definition: stored }; },
     },
     apiEndpoint: { findMany: async () => [{ id: 'ep', apiId: 'a', name: 'Get Product', method: 'GET', path: '/products', api: { name: 'Test', baseUrl: 'https://example.com' } }] },
@@ -40,7 +40,7 @@ function fixture(initial: Definition = definition()) {
   const workflows = new WorkflowService(prisma);
   const runs = new ExecutionService(prisma, queue);
   return { writes, executions, queued,
-    save: (d: Definition) => workflows.updateDefinition('u', 'wf', 'v', d),
+    save: (d: Definition) => workflows.updateDefinition('u', 'wf', 'v', { ...d, expectedRevision: 0 }),
     validate: (d: Definition) => workflows.validateDefinition('u', 'wf', 'v', d),
     run: () => runs.create('u', { workflowId: 'wf', versionId: 'v' }),
   };

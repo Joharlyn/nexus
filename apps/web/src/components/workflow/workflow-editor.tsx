@@ -19,6 +19,8 @@ import {
 } from '@xyflow/react';
 import { DragEvent, useCallback, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { sessionFetch } from '@/components/session-request';
+import { confirmLifecycleResult, hasDefinitionChanges, lifecycleError, lifecycleRequest, versionActions, type VersionSummary } from './workflow-version-client';
 
 import { EndNode } from './end-node';
 import { ConditionNode } from './condition-node';
@@ -40,6 +42,10 @@ import { useWorkflowExecution } from './use-workflow-execution';
 type WorkflowEditorProps = {
   workflowId: string;
   versionId: string;
+  initialRevision: number;
+  version: VersionSummary;
+  versions: VersionSummary[];
+  onReloadVersion: (id?: string) => void;
   initialNodes: Node[];
   initialEdges: Edge[];
 };
@@ -54,10 +60,15 @@ const nodeTypes: NodeTypes = {
 export function WorkflowEditor({
   workflowId,
   versionId,
+  initialRevision,
+  version, versions, onReloadVersion,
   initialNodes,
   initialEdges,
 }: WorkflowEditorProps) {
   const router = useRouter();
+  const readOnly = version.status === 'PUBLISHED';
+  const [lifecycleMessage, setLifecycleMessage] = useState('');
+  const [needsReload, setNeedsReload] = useState(false);
   const [nodes, setNodes, applyNodeChanges] = useNodesState(initialNodes);
   const [edges, setEdges, applyEdgeChanges] = useEdgesState(initialEdges);
   const [reactFlowInstance, setReactFlowInstance] = useState<ReactFlowInstance | null>(null);
@@ -93,9 +104,9 @@ export function WorkflowEditor({
   } = useWorkflowRegistry({ selectedApiId, onUnauthorized: handleUnauthorized });
 
   const {
-    saveState, saveError, lastSavedAt, markDirty, saveDefinition,
+    saveState, saveError, lastSavedAt, markDirty, saveDefinition, serverRevisionRef, serverRevision,
   } = useWorkflowPersistence({
-    workflowId, versionId, nodes, edges, setNodes, setEdges,
+    workflowId, versionId, initialRevision, nodes, edges, setNodes, setEdges,
     onUnauthorized: handleUnauthorized,
     onInvalidHttpNode: setSelectedNodeId,
   });
@@ -110,26 +121,23 @@ export function WorkflowEditor({
     workflowId, versionId, onUnauthorized: handleUnauthorized,
   });
 
-  // A validation result is only eligible to unlock Run for the same saved graph.
+  // Serialize editor actions and invalidate validation when the local graph changes.
   const graphRevisionRef = useRef(0);
-  const actionRef = useRef<'save' | 'validate' | null>(null);
-  const [validatedSavedRevision, setValidatedSavedRevision] = useState<number | null>(null);
+  const actionRef = useRef<'save' | 'validate' | 'lifecycle' | null>(null);
   const [isEditorActionPending, setIsEditorActionPending] = useState(false);
 
   const markGraphDirty = useCallback(() => {
     graphRevisionRef.current += 1;
-    setValidatedSavedRevision(null);
     markDirty();
     resetValidation();
   }, [markDirty, resetValidation]);
 
   const handleSave = useCallback(async () => {
-    if (actionRef.current || isRunning || saveState === 'saved' || saveState === 'saving') return;
+    if (readOnly || needsReload || actionRef.current || isRunning || saveState === 'saving') return;
     actionRef.current = 'save';
     setIsEditorActionPending(true);
     // Saving can replace the local graph with the canonical server definition.
     graphRevisionRef.current += 1;
-    setValidatedSavedRevision(null);
     resetValidation();
     try {
       await saveDefinition();
@@ -137,62 +145,94 @@ export function WorkflowEditor({
       actionRef.current = null;
       setIsEditorActionPending(false);
     }
-  }, [isRunning, resetValidation, saveDefinition, saveState]);
+  }, [readOnly, needsReload, isRunning, resetValidation, saveDefinition, saveState]);
 
   const handleValidate = useCallback(async () => {
-    if (actionRef.current || isRunning || saveState === 'saving') return;
+    if (readOnly || needsReload || actionRef.current || isRunning || saveState === 'saving') return;
     actionRef.current = 'validate';
     setIsEditorActionPending(true);
     const revision = graphRevisionRef.current;
-    const wasSaved = saveState === 'saved';
-    setValidatedSavedRevision(null);
     try {
       await validateDefinition();
       if (revision !== graphRevisionRef.current) {
         resetValidation();
-      } else if (wasSaved) {
-        // The validation hook must also report 'valid' before Run is enabled.
-        setValidatedSavedRevision(revision);
       }
     } finally {
       actionRef.current = null;
       setIsEditorActionPending(false);
     }
-  }, [isRunning, resetValidation, saveState, validateDefinition]);
+  }, [readOnly, needsReload, isRunning, resetValidation, saveState, validateDefinition]);
 
-  const canRun = saveState === 'saved' && validationStatus === 'valid' &&
-    validatedSavedRevision !== null && !isEditorActionPending && !isRunning;
-
+  const busy = isEditorActionPending || isRunning;
+  const actions = versionActions(version.status, saveState === 'saved', busy || needsReload, versions.some(v => v.status === 'DRAFT'));
+  const canRun = actions.canRun;
   const handleRun = useCallback(() => {
-    if (!canRun || actionRef.current || validatedSavedRevision !== graphRevisionRef.current) return;
+    if (!canRun || actionRef.current || !readOnly) return;
+    if (!window.confirm(`Run published version ${version.version}?`)) return;
     void runWorkflow();
-  }, [canRun, runWorkflow, validatedSavedRevision]);
+  }, [canRun, readOnly, runWorkflow, version.version]);
+
+  const switchVersion = (id?: string) => {
+    if (actionRef.current || isRunning) return;
+    if (!readOnly && saveState !== 'saved' && !window.confirm('Discard local unsaved changes and reload the workflow?')) return;
+    onReloadVersion(id);
+  };
+
+  const handleLifecycle = async (action: 'publish' | 'copy') => {
+    if (actionRef.current || isRunning || needsReload || (action === 'publish' ? !actions.canPublish : !actions.canCopy)) return;
+    if (!window.confirm(action === 'publish' ? 'Publish the saved definition? Published versions cannot be edited.' : 'Create a new draft from this published version?')) return;
+    actionRef.current = 'lifecycle';
+    setIsEditorActionPending(true);
+    setLifecycleMessage('');
+    try {
+      const source = { ...version, revision: serverRevisionRef.current };
+      const request = lifecycleRequest(workflowId, versionId, action, source.revision);
+      const response = await sessionFetch(`${process.env.NEXT_PUBLIC_API_URL}${request.path}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request.body),
+      });
+      if (response.status === 401) { handleUnauthorized(); return; }
+      if (!response.ok) {
+        if (![400, 403, 429].includes(response.status)) setNeedsReload(true);
+        setLifecycleMessage(lifecycleError(response.status));
+        return;
+      }
+      const id = confirmLifecycleResult(await response.json(), action, source);
+      onReloadVersion(id);
+    } catch {
+      setNeedsReload(true);
+      setLifecycleMessage('Version change could not be confirmed. Reload before trying again.');
+    } finally {
+      actionRef.current = null;
+      setIsEditorActionPending(false);
+    }
+  };
 
   const hasStartNode = useMemo(() => nodes.some((node) => node.type === 'start'), [nodes]);
 
   const handleNodesChange = useCallback((changes: NodeChangeset<Node>) => {
-    let changesDefinition = false;
-    for (const change of changes) {
-      if (change.type !== 'select' && change.type !== 'dimensions') changesDefinition = true;
-      if (change.type === 'remove' && change.id === selectedNodeId) setSelectedNodeId(null);
+    const changesDefinition = hasDefinitionChanges(changes, 'node');
+    const locked = readOnly || actionRef.current || isRunning || needsReload;
+    // Do not reconstruct a React Flow changeset as an array. Mixed batches
+    // containing mutations are rejected in full while locked.
+    if (locked && changesDefinition) return;
+    if (!locked) {
+      for (const change of changes) {
+        if (change.type === 'remove' && change.id === selectedNodeId) setSelectedNodeId(null);
+      }
     }
     applyNodeChanges(changes);
     if (changesDefinition) markGraphDirty();
-  }, [applyNodeChanges, markGraphDirty, selectedNodeId]);
+  }, [applyNodeChanges, markGraphDirty, selectedNodeId, readOnly, isRunning, needsReload]);
 
   const handleEdgesChange = useCallback((changes: EdgeChangeset<Edge>) => {
-    let changesDefinition = false;
-    for (const change of changes) {
-      if (change.type !== 'select') {
-        changesDefinition = true;
-        break;
-      }
-    }
+    const changesDefinition = hasDefinitionChanges(changes, 'edge');
+    if ((readOnly || actionRef.current || isRunning || needsReload) && changesDefinition) return;
     applyEdgeChanges(changes);
     if (changesDefinition) markGraphDirty();
-  }, [applyEdgeChanges, markGraphDirty]);
+  }, [applyEdgeChanges, markGraphDirty, readOnly, isRunning, needsReload]);
 
   const addNode = useCallback((type: NexusNodeType, position?: { x: number; y: number }) => {
+    if (readOnly || actionRef.current || isRunning || needsReload) return null;
     if (type === 'start' && nodes.some((node) => node.type === 'start')) return null;
     const fallbackPosition = { x: 160, y: 180 };
     const id = `${type}-${crypto.randomUUID()}`;
@@ -208,7 +248,7 @@ export function WorkflowEditor({
     setSelectedNodeId(id);
     markGraphDirty();
     return id;
-  }, [markGraphDirty, nodes, setNodes]);
+  }, [markGraphDirty, nodes, setNodes, readOnly, isRunning, needsReload]);
 
   const handlePaletteAdd = useCallback((type: NexusNodeType) => {
     if (!reactFlowInstance) {
@@ -223,6 +263,7 @@ export function WorkflowEditor({
   }, [addNode, reactFlowInstance]);
 
   const onConnect = useCallback((connection: Connection) => {
+    if (readOnly || actionRef.current || isRunning || needsReload) return;
     if (!connection.source || !connection.target || connection.source === connection.target) return;
     const sourceNode = nodes.find((node) => node.id === connection.source);
     const targetNode = nodes.find((node) => node.id === connection.target);
@@ -243,7 +284,7 @@ export function WorkflowEditor({
     setConnectionError('');
     setEdges((currentEdges) => addEdge({ ...connection, type: 'smoothstep' }, currentEdges));
     markGraphDirty();
-  }, [edges, markGraphDirty, nodes, setEdges]);
+  }, [edges, markGraphDirty, nodes, setEdges, readOnly, isRunning, needsReload]);
 
   const handleDragOver = useCallback((event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -260,6 +301,7 @@ export function WorkflowEditor({
   }, [addNode, reactFlowInstance]);
 
   const handleApiChange = useCallback((nodeId: string, apiId: string) => {
+    if (readOnly || actionRef.current || isRunning || needsReload) return;
     const current = nodes.find(node => node.id === nodeId);
     if (!current || current.data.apiId === apiId) return;
     if (current.data.requestConfig !== undefined && !window.confirm('Changing the API will reset advanced request options. Continue?')) return;
@@ -277,9 +319,10 @@ export function WorkflowEditor({
     }));
     clearEndpoints();
     markGraphDirty();
-  }, [apis, clearEndpoints, markGraphDirty, nodes, setNodes]);
+  }, [apis, clearEndpoints, markGraphDirty, nodes, setNodes, readOnly, isRunning, needsReload]);
 
   const handleEndpointChange = useCallback((nodeId: string, endpointId: string) => {
+    if (readOnly || actionRef.current || isRunning || needsReload) return;
     const current = nodes.find(node => node.id === nodeId);
     if (!current || current.data.endpointId === endpointId) return;
     if (current.data.requestConfig !== undefined && !window.confirm('Changing the endpoint will reset advanced request options. Continue?')) return;
@@ -303,29 +346,46 @@ export function WorkflowEditor({
       };
     }));
     markGraphDirty();
-  }, [apis, endpoints, markGraphDirty, nodes, setNodes]);
+  }, [apis, endpoints, markGraphDirty, nodes, setNodes, readOnly, isRunning, needsReload]);
 
   const handleRequestConfigChange = useCallback((nodeId: string, requestConfig: HttpRequestConfig) => {
+    if (readOnly || actionRef.current || isRunning || needsReload) return;
     setNodes(current => current.map(node => node.id === nodeId && node.type === 'httpRequest'
       ? { ...node, data: { ...node.data, requestConfig } }
       : node));
     markGraphDirty();
-  }, [markGraphDirty, setNodes]);
+  }, [markGraphDirty, setNodes, readOnly, isRunning, needsReload]);
 
   const handleConditionChange = useCallback((nodeId: string, label: string, conditionConfig: ConditionConfig) => {
+    if (readOnly || actionRef.current || isRunning || needsReload) return;
     setNodes(current => current.map(node => node.id === nodeId && node.type === 'condition'
       ? { ...node, data: { ...node.data, label, conditionConfig } }
       : node));
     markGraphDirty();
-  }, [markGraphDirty, setNodes]);
+  }, [markGraphDirty, setNodes, readOnly, isRunning, needsReload]);
 
   const isEmpty = nodes.length === 0;
 
   return (
     <div>
+      <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-zinc-800 p-3 text-sm">
+        <label htmlFor="workflow-version">Version history</label>
+        <select id="workflow-version" value={versionId} disabled={busy} onChange={event => switchVersion(event.target.value)} className="rounded border border-zinc-700 bg-zinc-950 px-3 py-2">
+          {versions.map(v => <option key={v.id} value={v.id}>Version {v.version} · {v.status}</option>)}
+        </select>
+        <span className="text-zinc-400">Revision {serverRevision}{readOnly && version.publishedAt ? ` · Published ${new Date(version.publishedAt).toLocaleString()}` : ''}</span>
+        <button type="button" disabled={busy} onClick={() => switchVersion(versionId)} className="rounded border border-zinc-700 px-3 py-2 disabled:opacity-40">Reload version</button>
+        {!readOnly && <button type="button" disabled={!actions.canPublish} onClick={() => void handleLifecycle('publish')} className="rounded bg-emerald-700 px-3 py-2 disabled:opacity-40">Publish saved version</button>}
+        {readOnly && <button type="button" disabled={!actions.canCopy} onClick={() => void handleLifecycle('copy')} className="rounded border border-zinc-700 px-3 py-2 disabled:opacity-40">Create draft from this version</button>}
+        {readOnly && versions.some(v => v.status === 'DRAFT') && <span className="text-xs text-zinc-400">An active draft already exists.</span>}
+        {!readOnly && <span className="text-xs text-zinc-400">Save before publishing. Only published versions can run.</span>}
+      </div>
+      {lifecycleMessage && <p role="alert" className="mb-3 text-sm text-amber-300">{lifecycleMessage}</p>}
       <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950">
         <WorkflowEditorToolbar
           saveState={saveState}
+          readOnly={readOnly}
+          busy={busy || needsReload}
           lastSavedAt={lastSavedAt}
           validationStatus={validationStatus}
           validationIssueCount={validationIssues.length}
@@ -336,10 +396,10 @@ export function WorkflowEditor({
           onRun={handleRun}
         />
 
-        <div className="flex h-[calc(100vh-18rem)] min-h-[560px]" inert={isRunning}>
-          <NodePalette hasStartNode={hasStartNode} onAddNode={handlePaletteAdd} />
-          <div className="relative min-w-0 flex-1" onDragOver={handleDragOver} onDrop={handleDrop}>
-            {isEmpty && (
+        <div className="flex h-[calc(100vh-18rem)] min-h-[560px]" inert={busy || needsReload}>
+          {!readOnly && <NodePalette hasStartNode={hasStartNode} onAddNode={handlePaletteAdd} />}
+          <div className="relative min-w-0 flex-1" onDragOver={readOnly ? undefined : handleDragOver} onDrop={readOnly ? undefined : handleDrop}>
+            {isEmpty && !readOnly && (
               <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
                 <div className="max-w-sm text-center">
                   <p className="text-sm font-medium text-zinc-300">This workflow is empty</p>
@@ -356,7 +416,11 @@ export function WorkflowEditor({
               onInit={setReactFlowInstance}
               onNodesChange={handleNodesChange}
               onEdgesChange={handleEdgesChange}
-              onConnect={onConnect}
+              onConnect={readOnly ? undefined : onConnect}
+              nodesDraggable={actions.canEdit}
+              nodesConnectable={actions.canEdit}
+              edgesReconnectable={actions.canEdit}
+              deleteKeyCode={actions.canEdit ? ['Backspace', 'Delete'] : null}
               onNodeClick={(_event, node) => setSelectedNodeId(node.id)}
               onPaneClick={() => setSelectedNodeId(null)}
               fitView
@@ -370,6 +434,10 @@ export function WorkflowEditor({
             </ReactFlow>
           </div>
           <div className="w-[320px] min-w-0 shrink-0 overflow-y-auto border-l border-zinc-800 bg-zinc-950">
+            {readOnly ? <div className="p-4 text-sm text-zinc-300">
+              <p className="font-medium">Published definition · read only</p>
+              {selectedNode ? <pre className="mt-3 overflow-auto whitespace-pre-wrap break-all text-xs text-zinc-400">{JSON.stringify({ id: selectedNode.id, type: selectedNode.type, data: selectedNode.data }, null, 2)}</pre> : <p className="mt-3 text-zinc-500">Select a node to inspect its saved configuration.</p>}
+            </div> : <>
             <div className="[&>*]:w-full [&>*]:min-w-0 [&>*]:border-l-0">
               {selectedNode?.type === 'condition' ? (
                 <ConditionInspector key={selectedNode.id} node={selectedNode} nodes={nodes} edges={edges} onChange={handleConditionChange} />
@@ -389,16 +457,17 @@ export function WorkflowEditor({
             {selectedNode?.type === 'httpRequest' && (
               <HttpRequestInspector key={selectedNode.id} node={selectedNode} nodes={nodes} edges={edges} onChange={handleRequestConfigChange} />
             )}
+            </>}
           </div>
         </div>
       </div>
 
-      <WorkflowValidationPanel
+      {!readOnly && <WorkflowValidationPanel
         status={validationStatus}
         issues={validationIssues}
         error={validationError}
         onSelectNode={setSelectedNodeId}
-      />
+      />}
 
       {connectionError && (
         <div role="alert" className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-amber-900/50 bg-amber-950/30 px-4 py-3 text-sm text-amber-300">

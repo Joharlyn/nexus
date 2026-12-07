@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { Prisma } from '@nexus/database';
 import { PrismaService } from '../prisma/prisma.service';
 import { WorkflowService } from './workflow.service';
 
@@ -12,6 +13,9 @@ describe('WorkflowService', () => {
   let service: WorkflowService;
 
   const prismaMock = {
+    $transaction: jest.fn(),
+    $queryRaw: jest.fn(),
+    workflowExecution: { findFirst: jest.fn() },
     workspaceMember: {
       findFirst: jest.fn(),
     },
@@ -36,6 +40,9 @@ describe('WorkflowService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prismaMock.$transaction.mockImplementation(async (action) => action(prismaMock));
+    prismaMock.$queryRaw.mockResolvedValue([{ id: 'workflow-1' }]);
+    prismaMock.workflowExecution.findFirst.mockResolvedValue(null);
 
     service = new WorkflowService(
       prismaMock as unknown as PrismaService,
@@ -211,6 +218,7 @@ describe('WorkflowService', () => {
         id: 'version-1',
         version: 1,
         status: 'DRAFT',
+        revision: 0,
       });
     });
 
@@ -250,6 +258,7 @@ describe('WorkflowService', () => {
         'workflow-1',
         'version-1',
         {
+          expectedRevision: 0,
           nodes: [
             {
               id: 'start-1',
@@ -290,6 +299,7 @@ describe('WorkflowService', () => {
           id: true,
           status: true,
           version: true,
+          revision: true,
         },
       });
 
@@ -299,8 +309,12 @@ describe('WorkflowService', () => {
         expect.objectContaining({
           where: {
             id: 'version-1',
+            workflowId: 'workflow-1',
+            status: 'DRAFT',
+            revision: 0,
           },
           data: {
+            revision: { increment: 1 },
             definition: {
               nodes: [
                 {
@@ -324,6 +338,25 @@ describe('WorkflowService', () => {
       expect(result).toEqual(updatedVersion);
     });
 
+    it('rejects a stale client revision before hydrating or writing', async () => {
+      prismaMock.workflowVersion.findFirst.mockResolvedValue({ id: 'version-1', status: 'DRAFT', revision: 2 });
+      await expect(service.updateDefinition('user-1', 'workflow-1', 'version-1', { nodes: [], edges: [], expectedRevision: 1 })).rejects.toBeInstanceOf(ConflictException);
+      expect(prismaMock.workflowVersion.update).not.toHaveBeenCalled();
+      expect(prismaMock.apiEndpoint.findMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects invalid revision values at the service boundary', async () => {
+      for (const expectedRevision of [undefined, null, '0', -1, 0.5, 2147483647]) {
+        await expect(service.updateDefinition('user-1', 'workflow-1', 'version-1', { nodes: [], edges: [], expectedRevision: expectedRevision as unknown as number })).rejects.toBeInstanceOf(BadRequestException);
+      }
+      expect(prismaMock.workflowVersion.update).not.toHaveBeenCalled();
+    });
+
+    it('maps an atomic update losing the race to a conflict', async () => {
+      prismaMock.workflowVersion.update.mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError('synthetic internal detail', { code: 'P2025', clientVersion: 'test' }));
+      await expect(service.updateDefinition('user-1', 'workflow-1', 'version-1', { nodes: [], edges: [], expectedRevision: 0 })).rejects.toThrow('Workflow draft changed. Reload before saving.');
+    });
+
     it('rejects a workflow outside the authenticated workspace', async () => {
       prismaMock.workflow.findFirst.mockResolvedValue(
         null,
@@ -335,6 +368,7 @@ describe('WorkflowService', () => {
           'foreign-workflow',
           'version-1',
           {
+            expectedRevision: 0,
             nodes: [],
             edges: [],
           },
@@ -361,6 +395,7 @@ describe('WorkflowService', () => {
           'workflow-1',
           'foreign-version',
           {
+            expectedRevision: 0,
             nodes: [],
             edges: [],
           },
@@ -385,6 +420,7 @@ describe('WorkflowService', () => {
           'workflow-1',
           'version-1',
           {
+            expectedRevision: 0,
             nodes: [],
             edges: [],
           },
@@ -403,6 +439,7 @@ describe('WorkflowService', () => {
           'workflow-1',
           'version-1',
           {
+            expectedRevision: 0,
             nodes: [
               {
                 id: 'start-1',
@@ -440,6 +477,7 @@ describe('WorkflowService', () => {
           'workflow-1',
           'version-1',
           {
+            expectedRevision: 0,
             nodes: [
               {
                 id: 'start-1',
@@ -477,6 +515,7 @@ describe('WorkflowService', () => {
           'workflow-1',
           'version-1',
           {
+            expectedRevision: 0,
             nodes: [
               {
                 id: 'start-1',
@@ -511,6 +550,7 @@ describe('WorkflowService', () => {
           'workflow-1',
           'version-1',
           {
+            expectedRevision: 0,
             nodes: [
               {
                 id: 'start-1',
@@ -610,6 +650,7 @@ describe('WorkflowService', () => {
         'workflow-1',
         'version-1',
         {
+          expectedRevision: 0,
           nodes: [
             {
               id: 'start-1',
@@ -649,6 +690,7 @@ describe('WorkflowService', () => {
       ).toHaveBeenCalledWith(
         expect.objectContaining({
           data: {
+            revision: { increment: 1 },
             definition: {
               nodes: [
                 {
@@ -699,6 +741,7 @@ describe('WorkflowService', () => {
           'workflow-1',
           'version-1',
           {
+            expectedRevision: 0,
             nodes: [
               {
                 id: 'end-1',
@@ -749,6 +792,7 @@ describe('WorkflowService', () => {
           'workflow-1',
           'version-1',
           {
+            expectedRevision: 0,
             nodes: [
               {
                 id: 'unknown-1',
@@ -801,6 +845,7 @@ describe('WorkflowService', () => {
         'workflow-1',
         'version-1',
         {
+          expectedRevision: 0,
           nodes: [
             {
               id: 'http-1',
@@ -851,8 +896,12 @@ describe('WorkflowService', () => {
         expect.objectContaining({
           where: {
             id: 'version-1',
+            workflowId: 'workflow-1',
+            status: 'DRAFT',
+            revision: 0,
           },
           data: {
+            revision: { increment: 1 },
             definition: {
               nodes: [
                 {
@@ -890,6 +939,7 @@ describe('WorkflowService', () => {
           'workflow-1',
           'version-1',
           {
+            expectedRevision: 0,
             nodes: [
               {
                 id: 'http-1',
@@ -923,6 +973,7 @@ describe('WorkflowService', () => {
           'workflow-1',
           'version-1',
           {
+            expectedRevision: 0,
             nodes: [
               {
                 id: 'http-1',
@@ -983,6 +1034,7 @@ describe('WorkflowService', () => {
           'workflow-1',
           'version-1',
           {
+            expectedRevision: 0,
             nodes: [
               {
                 id: 'http-1',
@@ -1087,9 +1139,7 @@ describe('WorkflowService', () => {
 
   describe('remove', () => {
     it('deletes a workflow from the authenticated workspace', async () => {
-      prismaMock.workflow.findFirst.mockResolvedValue({
-        id: 'workflow-1',
-      });
+      prismaMock.workflowVersion.findFirst.mockResolvedValue(null);
 
       prismaMock.workflow.delete.mockResolvedValue({
         id: 'workflow-1',
@@ -1114,9 +1164,7 @@ describe('WorkflowService', () => {
     });
 
     it('rejects deleting a workflow outside the authenticated workspace', async () => {
-      prismaMock.workflow.findFirst.mockResolvedValue(
-        null,
-      );
+      prismaMock.$queryRaw.mockResolvedValue([]);
 
       await expect(
         service.remove(

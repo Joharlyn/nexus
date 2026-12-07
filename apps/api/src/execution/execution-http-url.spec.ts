@@ -1,4 +1,4 @@
-import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ServiceUnavailableException } from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { ExecutionQueueService } from './execution-queue.service';
 import { ExecutionService } from './execution.service';
@@ -11,7 +11,7 @@ type QueueScenario = {
   stepFailure?: boolean;
 };
 
-function fixture(path = '/products', extra: Record<string, unknown> = {}, scenario: QueueScenario = {}) {
+function fixture(path = '/products', extra: Record<string, unknown> = {}, scenario: QueueScenario = {}, versionStatus: string = 'PUBLISHED') {
   const definition = {
     nodes: [
       { id: 'start', type: 'start', position: { x: 0, y: 0 }, data: { label: 'Start' } },
@@ -40,7 +40,7 @@ function fixture(path = '/products', extra: Record<string, unknown> = {}, scenar
     workspaceMember: { findFirst: async () => ({ workspaceId: 'workspace-1', role: 'OWNER' }) },
     workflow: { findFirst: async () => ({
       id: 'workflow-1', name: 'Workflow', workspaceId: 'workspace-1',
-      versions: [{ id: 'version-1', version: 1, status: 'DRAFT', schemaVersion: 1, definition }],
+      versions: [{ id: 'version-1', version: 1, status: versionStatus, schemaVersion: 1, definition }],
     }) },
     workflowExecution: {
       create: async (args: { data: CreatedData }) => {
@@ -87,6 +87,17 @@ function fixture(path = '/products', extra: Record<string, unknown> = {}, scenar
 }
 
 describe('ExecutionService HTTP URL preparation', () => {
+  it('rejects draft or unknown status before creating execution or enqueueing', async () => {
+    for (const versionStatus of ['DRAFT', 'UNKNOWN']) {
+      const { execute, writes, queued, transactionCalls, executionUpdates, stepUpdates } = fixture('/products', {}, {}, versionStatus);
+      await expect(execute()).rejects.toBeInstanceOf(ConflictException);
+      expect(writes).toHaveLength(0);
+      expect(queued).toHaveLength(0);
+      expect(transactionCalls()).toBe(0);
+      expect(executionUpdates).toHaveLength(0);
+      expect(stepUpdates).toHaveLength(0);
+    }
+  });
   it('preserves legacy static endpoints and enqueues the prepared execution', async () => {
     const { execute, writes, queued, transactionCalls } = fixture();
     await execute();

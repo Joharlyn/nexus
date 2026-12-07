@@ -35,7 +35,7 @@ function fixture(method = 'GET') {
     workspaceMember: { findFirst: async () => ({ workspaceId: 'workspace-1', role: 'OWNER' }) },
     workflow: { findFirst: async () => ({ id: 'workflow-1' }) },
     workflowVersion: {
-      findFirst: async () => ({ id: 'version-1', version: 1, status: 'DRAFT' }),
+      findFirst: async () => ({ id: 'version-1', version: 1, status: 'DRAFT', revision: 0 }),
       update: async (args: { data: { definition: unknown } }) => {
         writes.push(args.data.definition);
         return { id: 'version-1', definition: args.data.definition };
@@ -50,7 +50,7 @@ function fixture(method = 'GET') {
     },
   };
   const service = new WorkflowService(prisma as unknown as PrismaService);
-  return { service, writes };
+  return { service, writes, save: (d: ReturnType<typeof definition>) => service.updateDefinition('user-1', 'workflow-1', 'version-1', { ...d, expectedRevision: 0 }) };
 }
 
 function savedNode(writes: unknown[]) {
@@ -60,22 +60,22 @@ function savedNode(writes: unknown[]) {
 
 describe('WorkflowService HTTP request configuration', () => {
   it('persists normalized advanced configuration through registry hydration', async () => {
-    const { service, writes } = fixture();
-    await service.updateDefinition('user-1', 'workflow-1', 'version-1', definition({ requestConfig: configuration }));
+    const { writes, save } = fixture();
+    await save(definition({ requestConfig: configuration }));
     expect(writes).toHaveLength(1);
     expect(savedNode(writes).requestConfig).toEqual(configuration);
   });
 
   it('keeps legacy node definitions compatible without adding a configuration field', async () => {
-    const { service, writes } = fixture();
-    await service.updateDefinition('user-1', 'workflow-1', 'version-1', definition());
+    const { writes, save } = fixture();
+    await save(definition());
     expect(writes).toHaveLength(1);
     expect(savedNode(writes)).not.toHaveProperty('requestConfig');
   });
 
   it('uses authoritative registry metadata instead of client-supplied endpoint metadata', async () => {
-    const { service, writes } = fixture();
-    await service.updateDefinition('user-1', 'workflow-1', 'version-1', definition({
+    const { writes, save } = fixture();
+    await save(definition({
       requestConfig: configuration, method: 'DELETE', path: '/forged',
       baseUrl: 'https://example.com', label: 'Forged',
     }));
@@ -86,16 +86,16 @@ describe('WorkflowService HTTP request configuration', () => {
   });
 
   it('preserves explicit JSON null and supplies defaults for partial configurations', async () => {
-    const { service, writes } = fixture();
-    await service.updateDefinition('user-1', 'workflow-1', 'version-1', definition({ requestConfig: { body: null } }));
+    const { writes, save } = fixture();
+    await save(definition({ requestConfig: { body: null } }));
     expect(savedNode(writes).requestConfig).toEqual({
       pathParameters: {}, queryParameters: [], headers: [], timeoutMs: 15_000, body: null,
     });
   });
 
   it('rejects invalid configuration before persistence', async () => {
-    const { service, writes } = fixture();
-    await expect(service.updateDefinition('user-1', 'workflow-1', 'version-1', definition({ requestConfig: { timeoutMs: -1 } })))
+    const { writes, save } = fixture();
+    await expect(save(definition({ requestConfig: { timeoutMs: -1 } })))
       .rejects.toThrow(BadRequestException);
     expect(writes).toHaveLength(0);
   });
@@ -116,9 +116,9 @@ describe('WorkflowService HTTP request configuration', () => {
   });
 
   it('allows saving incomplete path parameters in a draft but rejects execution readiness validation', async () => {
-    const { service, writes } = fixture();
+    const { service, writes, save } = fixture();
     const draft = definition({ requestConfig: { pathParameters: { id: '' } } });
-    await service.updateDefinition('user-1', 'workflow-1', 'version-1', draft);
+    await save(draft);
     expect(writes).toHaveLength(1);
     await expect(service.validateDefinition('user-1', 'workflow-1', 'version-1', draft)).rejects.toThrow(/Path parameter/);
     expect(writes).toHaveLength(1);
@@ -138,9 +138,9 @@ describe('WorkflowService HTTP request configuration', () => {
   });
 
   it('persists explicit dynamic opt-in and validates ancestor references', async () => {
-    const { service, writes } = fixture();
+    const { service, writes, save } = fixture();
     const draft = definition({ requestConfig: { dynamicReferences: true, pathParameters: { id: '{{nodes.start.output.nodeId}}' } } });
-    await service.updateDefinition('user-1', 'workflow-1', 'version-1', draft);
+    await save(draft);
     expect(savedNode(writes).requestConfig).toMatchObject({ dynamicReferences: true });
     expect((await service.validateDefinition('user-1', 'workflow-1', 'version-1', draft)).valid).toBe(true);
   });
@@ -155,18 +155,18 @@ describe('WorkflowService HTTP request configuration', () => {
 
 describe('WorkflowService retry policy integration', () => {
   it('normalizes and persists retry policy for GET drafts', async () => {
-    const { service, writes } = fixture();
-    await service.updateDefinition('user-1', 'workflow-1', 'version-1', definition({ requestConfig: { retryPolicy: { maxAttempts: 3 } } }));
+    const { writes, save } = fixture();
+    await save(definition({ requestConfig: { retryPolicy: { maxAttempts: 3 } } }));
     expect(savedNode(writes).requestConfig).toMatchObject({ retryPolicy: { maxAttempts: 3, backoff: 'exponential', initialDelayMs: 1000, maxDelayMs: 10000 } });
   });
   it('rejects retry opt-in on a non-GET registry endpoint despite forged client method', async () => {
-    const { service, writes } = fixture('POST');
-    await expect(service.updateDefinition('user-1', 'workflow-1', 'version-1', definition({ method: 'GET', requestConfig: { retryPolicy: { maxAttempts: 2 } } }))).rejects.toThrow(BadRequestException);
+    const { writes, save } = fixture('POST');
+    await expect(save(definition({ method: 'GET', requestConfig: { retryPolicy: { maxAttempts: 2 } } }))).rejects.toThrow(BadRequestException);
     expect(writes).toHaveLength(0);
   });
   it('rejects malformed retry policies before saving', async () => {
-    const { service, writes } = fixture();
-    await expect(service.updateDefinition('user-1', 'workflow-1', 'version-1', definition({ requestConfig: { retryPolicy: { maxAttempts: 5 } } }))).rejects.toThrow(BadRequestException);
+    const { writes, save } = fixture();
+    await expect(save(definition({ requestConfig: { retryPolicy: { maxAttempts: 5 } } }))).rejects.toThrow(BadRequestException);
     expect(writes).toHaveLength(0);
   });
 });

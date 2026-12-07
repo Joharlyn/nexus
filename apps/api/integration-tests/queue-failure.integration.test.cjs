@@ -81,7 +81,7 @@ test('isolated real Redis outage, recovery, delivery and PostgreSQL compensation
       { id: 'http', type: 'httpRequest', position: { x: 100, y: 0 }, data: { label: 'POST', apiId: api.id, endpointId: api.endpoints[0].id, method: 'POST', baseUrl, path: '/queue-test' } },
       { id: 'end', type: 'end', position: { x: 200, y: 0 }, data: { label: 'End' } },
     ], edges: [{ id: 'e1', source: 'start', target: 'http' }, { id: 'e2', source: 'http', target: 'end' }] };
-    const wf = await db.workflow.create({ data: { name: 'Queue QA', workspaceId: tag, createdById: tag, versions: { create: { version: 1, createdById: tag, definition } } }, include: { versions: true } });
+    const wf = await db.workflow.create({ data: { name: 'Queue QA', workspaceId: tag, createdById: tag, versions: { create: { version: 1, status: 'PUBLISHED', publishedAt: new Date(), createdById: tag, definition } } }, include: { versions: true } });
     const dto = { workflowId: wf.id, versionId: wf.versions[0].id };
     producer = new ExecutionQueueService();
     observer = openObserver();

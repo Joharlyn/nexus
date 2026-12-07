@@ -6,6 +6,8 @@ export type WorkflowSaveState = 'saved' | 'unsaved' | 'saving' | 'error';
 
 type WorkflowEditorToolbarProps = {
   saveState: WorkflowSaveState;
+  readOnly: boolean;
+  busy: boolean;
   lastSavedAt: Date | null;
   validationStatus: WorkflowValidationStatus;
   validationIssueCount: number;
@@ -18,6 +20,8 @@ type WorkflowEditorToolbarProps = {
 
 export function WorkflowEditorToolbar({
   saveState,
+  readOnly,
+  busy,
   lastSavedAt,
   validationStatus,
   validationIssueCount,
@@ -73,7 +77,7 @@ export function WorkflowEditorToolbar({
     : !isSaved
       ? 'Save the workflow before running it.'
       : !canRun
-        ? 'Validate the saved workflow before running it.'
+        ? 'This version cannot be run right now.'
         : 'Run this workflow';
 
   return (
@@ -81,7 +85,7 @@ export function WorkflowEditorToolbar({
       <div className="flex flex-wrap items-center gap-5" aria-live="polite">
         <div className="flex items-center gap-3">
           <span className={`text-xs font-medium ${getSaveClassName()}`}>
-            {getSaveLabel()}
+            {readOnly ? 'Published · read only' : getSaveLabel()}
           </span>
           {isSaved && lastSavedAt && (
             <span className="text-xs text-zinc-600">
@@ -89,18 +93,21 @@ export function WorkflowEditorToolbar({
             </span>
           )}
         </div>
+        {!readOnly && <>
         <div className="h-4 w-px bg-zinc-800" />
         <span className={`text-xs font-medium ${getValidationClassName()}`}>
           {validationStatus === 'valid' && '\u2713 '}
           {validationStatus === 'invalid' && '\u26A0 '}
           {getValidationLabel()}
         </span>
+        </>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        {!readOnly && <>
         <button
           type="button"
           onClick={onValidate}
-          disabled={isValidating || isSaving || isRunning}
+          disabled={busy || isValidating || isSaving || isRunning}
           className="rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs font-medium text-zinc-200 transition hover:border-zinc-600 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {isValidating ? 'Validating...' : 'Validate'}
@@ -108,16 +115,17 @@ export function WorkflowEditorToolbar({
         <button
           type="button"
           onClick={onSave}
-          disabled={isSaving || isSaved || isValidating || isRunning}
+          disabled={busy || isSaving || isValidating || isRunning}
           className="rounded-lg bg-white px-4 py-2 text-xs font-medium text-black transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-40"
         >
-          {isSaving ? 'Saving...' : saveState === 'error' ? 'Retry save' : 'Save'}
+          {isSaving ? 'Saving...' : saveState === 'error' ? 'Retry save' : isSaved ? 'Resave draft' : 'Save'}
         </button>
-        <span title={runHint} className="inline-flex">
+        </>}
+        {readOnly && <span title={runHint} className="inline-flex">
           <button
             type="button"
             onClick={onRun}
-            disabled={!canRun || isRunning || isSaving || isValidating}
+            disabled={busy || !canRun || isRunning || isSaving || isValidating}
             aria-label={runHint}
             aria-busy={isRunning}
             className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
@@ -131,7 +139,7 @@ export function WorkflowEditorToolbar({
             )}
             {isRunning ? 'Starting...' : 'Run'}
           </button>
-        </span>
+        </span>}
       </div>
     </div>
   );

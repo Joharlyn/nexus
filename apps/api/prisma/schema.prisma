@@ -191,6 +191,7 @@ model WorkflowVersion {
   version       Int
   status        WorkflowVersionStatus @default(DRAFT)
   schemaVersion Int                   @default(1)
+  revision      Int                   @default(0)
   definition    Json
 
   publishedAt DateTime?

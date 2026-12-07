@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -128,6 +129,10 @@ export class ExecutionService {
       throw new NotFoundException(
         'Workflow version not found.',
       );
+    }
+
+    if (version.status !== 'PUBLISHED') {
+      throw new ConflictException('Publish this workflow version before running it.');
     }
 
     const definition =

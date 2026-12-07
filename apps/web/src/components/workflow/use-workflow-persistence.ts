@@ -25,6 +25,7 @@ import type {
 type UseWorkflowPersistenceOptions = {
   workflowId: string;
   versionId: string;
+  initialRevision: number;
   nodes: Node[];
   edges: Edge[];
   setNodes: Dispatch<SetStateAction<Node[]>>;
@@ -59,6 +60,7 @@ async function getResponseError(
 export function useWorkflowPersistence({
   workflowId,
   versionId,
+  initialRevision,
   nodes,
   edges,
   setNodes,
@@ -74,6 +76,9 @@ export function useWorkflowPersistence({
 
   const [lastSavedAt, setLastSavedAt] =
     useState<Date | null>(null);
+
+  const serverRevisionRef = useRef(initialRevision);
+  const [serverRevision, setServerRevision] = useState(initialRevision);
 
   const changeRevisionRef =
     useRef(0);
@@ -96,8 +101,7 @@ export function useWorkflowPersistence({
   const saveDefinition =
     useCallback(async () => {
       if (
-        isSavingRef.current ||
-        saveState === 'saved'
+        isSavingRef.current
       ) {
         return;
       }
@@ -143,7 +147,9 @@ export function useWorkflowPersistence({
       setSaveState('saving');
       setSaveError('');
 
+      const expectedRevision = serverRevisionRef.current;
       const definition = {
+        expectedRevision,
         nodes: nodes.map((node) => ({
           id: node.id,
           type: node.type,
@@ -164,6 +170,9 @@ export function useWorkflowPersistence({
       };
 
       try {
+        if (!Number.isInteger(expectedRevision) || expectedRevision < 0 || expectedRevision > 2147483646) {
+          throw new Error('Invalid workflow revision. Reload before saving.');
+        }
         const response = await sessionFetch(
           `${process.env.NEXT_PUBLIC_API_URL}/workflows/${workflowId}/versions/${versionId}/definition`,
           {
@@ -183,6 +192,10 @@ export function useWorkflowPersistence({
           return;
         }
 
+        if (response.status === 409) {
+          throw new Error('Workflow draft changed. Reload before saving.');
+        }
+
         if (!response.ok) {
           throw new Error(
             await getResponseError(
@@ -194,6 +207,14 @@ export function useWorkflowPersistence({
 
         const savedVersion =
           await response.json();
+
+        if (savedVersion?.id !== versionId || savedVersion.status !== 'DRAFT' ||
+            savedVersion.revision !== expectedRevision + 1 ||
+            !Array.isArray(savedVersion.definition?.nodes) || !Array.isArray(savedVersion.definition?.edges)) {
+          throw new Error('Unable to confirm saved revision. Reload before saving.');
+        }
+        serverRevisionRef.current = savedVersion.revision;
+        setServerRevision(savedVersion.revision);
 
         const hasChangedDuringSave =
           changeRevisionRef.current !==
@@ -261,7 +282,6 @@ export function useWorkflowPersistence({
       nodes,
       onInvalidHttpNode,
       onUnauthorized,
-      saveState,
       setEdges,
       setNodes,
       versionId,
@@ -274,5 +294,7 @@ export function useWorkflowPersistence({
     lastSavedAt,
     markDirty,
     saveDefinition,
+    serverRevisionRef,
+    serverRevision,
   };
 }

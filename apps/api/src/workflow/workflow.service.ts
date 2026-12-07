@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { isDeepStrictEqual } from 'node:util';
 import { Prisma } from '@nexus/database';
 import {
   HttpRequestConfigError,
@@ -20,7 +21,10 @@ import {
 } from '@nexus/execution-engine';
 import { assertWorkflowCredentialAccess } from '../credentials/credential-workflow-access';
 import { PrismaService } from '../prisma/prisma.service';
+import { PublishWorkflowVersionDto } from './dto/publish-workflow-version.dto';
+import { CreateWorkflowDraftDto } from './dto/create-workflow-draft.dto';
 import { CreateWorkflowDto } from './dto/create-workflow.dto';
+import { SaveWorkflowDefinitionDto } from './dto/save-workflow-definition.dto';
 import { UpdateWorkflowDefinitionDto } from './dto/update-workflow-definition.dto';
 import { UpdateWorkflowDto } from './dto/update-workflow.dto';
 import { validateWorkflowGraph } from './workflow-graph-validator';
@@ -90,6 +94,11 @@ type NormalizedWorkflowEdge = {
   targetHandle: string | null;
 };
 
+const lifecycleVersionSelect = {
+  id: true, version: true, status: true, schemaVersion: true, revision: true,
+  definition: true, publishedAt: true, createdAt: true, updatedAt: true,
+} as const;
+
 @Injectable()
 export class WorkflowService {
   constructor(private readonly prisma: PrismaService) {}
@@ -132,6 +141,7 @@ export class WorkflowService {
             version: true,
             status: true,
             schemaVersion: true,
+            revision: true,
             definition: true,
             publishedAt: true,
             createdAt: true,
@@ -166,6 +176,7 @@ export class WorkflowService {
             version: true,
             status: true,
             schemaVersion: true,
+            revision: true,
             publishedAt: true,
             createdAt: true,
             updatedAt: true,
@@ -208,6 +219,7 @@ export class WorkflowService {
             version: true,
             status: true,
             schemaVersion: true,
+            revision: true,
             definition: true,
             publishedAt: true,
             createdAt: true,
@@ -281,7 +293,7 @@ export class WorkflowService {
     userId: string,
     workflowId: string,
     versionId: string,
-    dto: UpdateWorkflowDefinitionDto,
+    dto: SaveWorkflowDefinitionDto,
   ) {
     const membership = await this.getMembership(userId);
 
@@ -309,6 +321,7 @@ export class WorkflowService {
           id: true,
           status: true,
           version: true,
+          revision: true,
         },
       });
 
@@ -324,6 +337,13 @@ export class WorkflowService {
       );
     }
 
+    if (!Number.isInteger(dto.expectedRevision) || dto.expectedRevision < 0 || dto.expectedRevision > 2147483646) {
+      throw new BadRequestException('Invalid workflow revision.');
+    }
+    if (version.revision !== dto.expectedRevision) {
+      throw new ConflictException('Workflow draft changed. Reload before saving.');
+    }
+
     const definition =
       await this.normalizeDefinition(
         membership.workspaceId,
@@ -331,25 +351,37 @@ export class WorkflowService {
       );
 
     await assertWorkflowCredentialAccess(this.prisma, membership, definition.nodes);
-    return this.prisma.workflowVersion.update({
-      where: {
-        id: versionId,
-      },
-      data: {
-        definition:
-          definition as unknown as Prisma.InputJsonValue,
-      },
-      select: {
-        id: true,
-        version: true,
-        status: true,
-        schemaVersion: true,
-        definition: true,
-        publishedAt: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
+    try {
+      return await this.prisma.workflowVersion.update({
+        where: {
+          id: versionId,
+          workflowId,
+          status: 'DRAFT',
+          revision: dto.expectedRevision,
+        },
+        data: {
+          revision: { increment: 1 },
+          definition:
+            definition as unknown as Prisma.InputJsonValue,
+        },
+        select: {
+          id: true,
+          version: true,
+          status: true,
+          schemaVersion: true,
+          revision: true,
+          definition: true,
+          publishedAt: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        throw new ConflictException('Workflow draft changed. Reload before saving.');
+      }
+      throw error;
+    }
   }
 
   async update(
@@ -398,36 +430,110 @@ export class WorkflowService {
     });
   }
 
-  async remove(
-    userId: string,
-    workflowId: string,
-  ) {
+  async publishVersion(userId: string, workflowId: string, versionId: string, dto: PublishWorkflowVersionDto) {
     const membership = await this.getMembership(userId);
-
-    const existingWorkflow =
-      await this.prisma.workflow.findFirst({
-        where: {
-          id: workflowId,
-          workspaceId: membership.workspaceId,
-        },
-        select: {
-          id: true,
-        },
-      });
-
-    if (!existingWorkflow) {
-      throw new NotFoundException('Workflow not found.');
+    if (!Number.isInteger(dto.expectedRevision) || dto.expectedRevision < 0 || dto.expectedRevision > 2147483647) {
+      throw new BadRequestException('Invalid workflow revision.');
     }
-
-    await this.prisma.workflow.delete({
-      where: {
-        id: workflowId,
-      },
+    const version = await this.readLifecycleVersion(membership.workspaceId, workflowId, versionId);
+    if (version.status !== 'DRAFT' || version.revision !== dto.expectedRevision) {
+      throw new ConflictException('Workflow draft changed or was published. Reload before publishing.');
+    }
+    const saved = this.readSavedGraph(version.schemaVersion, version.definition);
+    const normalized = await this.normalizeDefinition(membership.workspaceId, saved);
+    await assertWorkflowCredentialAccess(this.prisma, membership, normalized.nodes);
+    if (!isDeepStrictEqual(version.definition, normalized)) {
+      throw new ConflictException('Saved definition differs from current registry metadata or format. Resave before publishing.');
+    }
+    const validation = validateWorkflowGraph(normalized.nodes, normalized.edges);
+    if (!validation.valid) {
+      throw new BadRequestException({ message: 'The saved workflow is not ready for publication.', issues: validation.issues });
+    }
+    this.validateExecutableHttpNodes(normalized.nodes, normalized.edges);
+    // The definition is never replaced here. Revision and status protect the exact saved graph.
+    return this.withLifecycleLock(membership.workspaceId, workflowId, async tx => {
+      return tx.workflowVersion.update({
+        where: { id: versionId, workflowId, status: 'DRAFT', revision: dto.expectedRevision },
+        data: { status: 'PUBLISHED', publishedAt: new Date() },
+        select: lifecycleVersionSelect,
+      });
     });
+  }
 
-    return {
-      message: 'Workflow deleted successfully.',
-    };
+  async createDraft(userId: string, workflowId: string, dto: CreateWorkflowDraftDto) {
+    const membership = await this.getMembership(userId);
+    if (typeof dto.sourceVersionId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(dto.sourceVersionId)) {
+      throw new BadRequestException('Invalid source version.');
+    }
+    const source = await this.readLifecycleVersion(membership.workspaceId, workflowId, dto.sourceVersionId);
+    if (source.status !== 'PUBLISHED') throw new ConflictException('Choose a published source version.');
+    const saved = this.readSavedGraph(source.schemaVersion, source.definition);
+    const normalized = await this.normalizeDefinition(membership.workspaceId, saved);
+    // Check both current registry scope and original frozen credential destination.
+    await assertWorkflowCredentialAccess(this.prisma, membership, normalized.nodes);
+    await assertWorkflowCredentialAccess(this.prisma, membership, saved.nodes as NormalizedWorkflowNode[]);
+    return this.withLifecycleLock(membership.workspaceId, workflowId, async tx => {
+      const existing = await tx.workflowVersion.findFirst({ where: { workflowId, status: 'DRAFT' }, select: { id: true } });
+      if (existing) throw new ConflictException('This workflow already has a draft.');
+      const latest = await tx.workflowVersion.findFirst({ where: { workflowId }, orderBy: { version: 'desc' }, select: { version: true } });
+      if (!latest || latest.version >= 2147483647) throw new ConflictException('Cannot allocate a new workflow version.');
+      return tx.workflowVersion.create({
+        data: {
+          workflowId, createdById: userId, version: latest.version + 1,
+          status: 'DRAFT', revision: 0, schemaVersion: source.schemaVersion,
+          definition: source.definition as Prisma.InputJsonValue,
+        },
+        select: lifecycleVersionSelect,
+      });
+    });
+  }
+
+  async remove(userId: string, workflowId: string) {
+    const membership = await this.getMembership(userId);
+    return this.withLifecycleLock(membership.workspaceId, workflowId, async tx => {
+      const published = await tx.workflowVersion.findFirst({ where: { workflowId, status: 'PUBLISHED' }, select: { id: true } });
+      const history = await tx.workflowExecution.findFirst({
+        where: { OR: [{ workflowId }, { workflowVersion: { is: { workflowId } } }] }, select: { id: true },
+      });
+      if (published || history) throw new ConflictException('Workflows with publications or execution history cannot be deleted.');
+      await tx.workflow.delete({ where: { id: workflowId } });
+      return { message: 'Workflow deleted successfully.' };
+    });
+  }
+
+  private async readLifecycleVersion(workspaceId: string, workflowId: string, versionId: string) {
+    const version = await this.prisma.workflowVersion.findFirst({
+      where: { id: versionId, workflowId, workflow: { workspaceId } },
+      select: lifecycleVersionSelect,
+    });
+    if (!version) throw new NotFoundException('Workflow version not found.');
+    return version;
+  }
+
+  private readSavedGraph(schemaVersion: number, definition: Prisma.JsonValue): UpdateWorkflowDefinitionDto {
+    if (schemaVersion !== 1 || !this.isRecord(definition) || !Array.isArray(definition.nodes) || !Array.isArray(definition.edges)) {
+      throw new BadRequestException('Unsupported or invalid saved workflow definition.');
+    }
+    return { nodes: definition.nodes, edges: definition.edges };
+  }
+
+  private async withLifecycleLock<T>(workspaceId: string, workflowId: string, action: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    try {
+      return await this.prisma.$transaction(async tx => {
+        // A parent row lock serializes publish/copy/delete and conflicts with FK key-share
+        // locks taken by execution inserts. The subsequent reads see committed rows.
+        const locked = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT id FROM "Workflow" WHERE id = ${workflowId} AND "workspaceId" = ${workspaceId} FOR UPDATE
+        `;
+        if (locked.length !== 1) throw new NotFoundException('Workflow not found.');
+        return action(tx);
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2025', 'P2034'].includes(error.code)) {
+        throw new ConflictException('Workflow lifecycle changed. Reload before continuing.');
+      }
+      throw error;
+    }
   }
 
   private async normalizeDefinition(

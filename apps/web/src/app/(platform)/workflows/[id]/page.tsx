@@ -8,6 +8,7 @@ import {
   Node,
 } from '@xyflow/react';
 import {
+  useCallback,
   useEffect,
   useState,
 } from 'react';
@@ -16,6 +17,7 @@ import {
   useRouter,
 } from 'next/navigation';
 
+import { selectWorkflowVersion } from '@/components/workflow/workflow-version-client';
 import { WorkflowEditor } from '@/components/workflow/workflow-editor';
 
 type WorkflowDefinition = {
@@ -28,6 +30,7 @@ type WorkflowVersion = {
   version: number;
   status: 'DRAFT' | 'PUBLISHED';
   schemaVersion: number;
+  revision: number;
   definition: WorkflowDefinition;
   publishedAt: string | null;
   createdAt: string;
@@ -43,32 +46,13 @@ type Workflow = {
   versions: WorkflowVersion[];
 };
 
-async function getResponseError(
-  response: Response,
-  fallback: string,
-) {
-  try {
-    const body = await response.json();
-
-    if (typeof body?.message === 'string') {
-      return body.message;
-    }
-
-    if (Array.isArray(body?.message)) {
-      return body.message.join(' ');
-    }
-  } catch {
-    // Use fallback when no JSON body exists.
-  }
-
-  return fallback;
-}
-
 export default function WorkflowDetailsPage() {
   const params = useParams<{ id: string }>();
-  const router = useRouter();
+  return <WorkflowDetails key={params.id} workflowId={params.id} />;
+}
 
-  const workflowId = params.id;
+function WorkflowDetails({ workflowId }: { workflowId: string }) {
+  const router = useRouter();
 
   const [workflow, setWorkflow] =
     useState<Workflow | null>(null);
@@ -79,53 +63,44 @@ export default function WorkflowDetailsPage() {
   const [error, setError] =
     useState('');
 
+  const [selection, setSelection] = useState<{ id?: string; generation: number }>({ generation: 0 });
+  const reloadVersion = useCallback((id?: string) => {
+    setIsLoading(true);
+    setError('');
+    setSelection(previous => ({ id, generation: previous.generation + 1 }));
+  }, []);
+
   useEffect(() => {
+    const controller = new AbortController();
     async function loadWorkflow() {
       try {
         const response = await sessionFetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/workflows/${workflowId}`,
+          `${process.env.NEXT_PUBLIC_API_URL}/workflows/${encodeURIComponent(workflowId)}`,
+          { signal: controller.signal },
         );
-
-        if (response.status === 401) {
-
-          router.replace('/login');
-          return;
+        if (controller.signal.aborted) return;
+        if (response.status === 401) { router.replace('/login'); return; }
+        if (response.status === 404) { router.replace('/workflows'); return; }
+        if (!response.ok) throw new Error('Unable to load workflow.');
+        const data: Workflow = await response.json();
+        if (controller.signal.aborted) return;
+        if (data.id !== workflowId || !Array.isArray(data.versions)) throw new Error('Invalid workflow response.');
+        const selected = selectWorkflowVersion(data.versions, selection.id);
+        if (selected && (!Array.isArray(selected.definition?.nodes) || !Array.isArray(selected.definition?.edges))) {
+          throw new Error('Invalid workflow definition.');
         }
-
-        if (response.status === 404) {
-          router.replace('/workflows');
-          return;
-        }
-
-        if (!response.ok) {
-          throw new Error(
-            await getResponseError(
-              response,
-              'Unable to load workflow.',
-            ),
-          );
-        }
-
-        const data: Workflow =
-          await response.json();
-
         setWorkflow(data);
       } catch (caughtError) {
-        setError(
-          caughtError instanceof Error
-            ? caughtError.message
-            : 'Unable to load workflow.',
-        );
+        if (controller.signal.aborted) return;
+        setWorkflow(null);
+        setError(caughtError instanceof Error ? caughtError.message : 'Unable to load workflow.');
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) setIsLoading(false);
       }
     }
-
     void loadWorkflow();
-  }, [
-    router,
-    workflowId,
-  ]);
+    return () => controller.abort();
+  }, [router, workflowId, selection]);
 
   if (isLoading) {
     return (
@@ -138,6 +113,7 @@ export default function WorkflowDetailsPage() {
   if (!workflow) {
     return (
       <div>
+        <button type="button" onClick={() => reloadVersion()} className="mb-3 text-sm underline">Reload workflow</button>
         {error && (
           <p className="rounded-lg border border-red-900/50 bg-red-950/30 px-4 py-3 text-sm text-red-300">
             {error}
@@ -148,7 +124,7 @@ export default function WorkflowDetailsPage() {
   }
 
   const currentVersion =
-    workflow.versions[0];
+    selectWorkflowVersion(workflow.versions, selection.id);
 
   if (!currentVersion) {
     return (
@@ -220,6 +196,11 @@ export default function WorkflowDetailsPage() {
       )}
 
       <WorkflowEditor
+        key={`${workflow.id}:${currentVersion.id}:${selection.generation}`}
+        version={currentVersion}
+        versions={workflow.versions}
+        onReloadVersion={reloadVersion}
+        initialRevision={currentVersion.revision}
         workflowId={workflow.id}
         versionId={currentVersion.id}
         initialNodes={
