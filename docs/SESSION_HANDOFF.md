@@ -216,3 +216,7 @@ Published tooling `ef4aca6`; a clean Windows worktree passed frozen installation
 ## 5.5.4 / 5.5.5 — OpenAPI and CI
 
 OpenAPI static inventory passed locally (37 operations, 24 paths, 58 schemas). CI workflow and regression evidence guard implemented; remote execution, fresh migration verification and final independent regression remain pending. See API_DOCUMENTATION.md and CONTINUOUS_INTEGRATION.md.
+
+## 5.6 — Technical checkpoint (2026-12-07)
+
+Validated source `c8f920562f8536429e30e5d63d4ea0c675f85b58`; 967 baseline cases, six builds, Windows clean checkout and first Linux CI, eight migrations, four historical fingerprints and Dashboard browser smoke passed. See FINAL_TECHNICAL_CHECKPOINT.md. Next: Phase 6 UI/UX, then Phase 7 QA & Release and academic consolidation.

@@ -1,6 +1,6 @@
 # Nexus — Continuous integration
 
-Phase 5.5.5 implementation. A remote GitHub Actions run must pass before CI is accepted.
+Phase 5.5.5 validated: first GitHub Actions run succeeded on 2026-12-07 at c8f9205.
 
 The workflow `.github/workflows/ci.yml` runs on pushes and pull requests to `main` and manual dispatch. It uses a GitHub-hosted Ubuntu 24.04 runner, Node.js 24.21.0 and pnpm 12.8.1, matching the locally validated toolchain. Both GitHub actions are pinned to full commit SHAs; checkout credentials are not persisted and token permissions are read-only. No repository secrets or deployment credentials are required.
 
@@ -13,3 +13,7 @@ The current floor is 951 tests. Increasing test counts is allowed; lowering a fl
 ## Acceptance
 
 Open the repository Actions tab and select the workflow for the exact new commit. Record the run URL, commit SHA, runner OS, migration result, six builds, test count, lint, both audits and final outcome. Do not mark the remote CI gate passed until an actual successful run is observed. A Windows clean worktree is prior evidence, not Linux CI evidence. No deployment is performed by this workflow.
+
+## First successful run — 2026-12-07
+
+[Run #1, verify job](https://github.com/Joharlyn/nexus/actions/runs/47922753647/job/146989882275): workflow 2m 8s, job 2m 3s; all visible steps passed, including migrations, frozen install, regression floor/no skips and repository integrity. Evidence is the operator screenshots, not expanded logs. See FINAL_TECHNICAL_CHECKPOINT.md.

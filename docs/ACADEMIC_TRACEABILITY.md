@@ -93,3 +93,7 @@ Implementation commits: Node Types `ff2c3048b26751e8f6676c7ccbacf1c84af66077`, T
 ## Reproducibility evidence — 2026-12-07
 
 Published tooling `ef4aca6`; a clean Windows worktree passed frozen installation, six builds, 951/951 tests, unchanged API coverage and both dependency audits. See REPRODUCIBILITY_VALIDATION.md and LOCAL_SETUP.md. Linux CI and final independent regression are pending.
+
+## Final technical validation evidence — 2026-12-07
+
+See FINAL_TECHNICAL_CHECKPOINT.md for 967 distinct local baseline cases, coverage, reliability, data integrity, portability, API inventory and Dashboard evidence. These are technical results, not target-user acceptance, formal performance evaluation or production release. Retain those limitations in the thesis.

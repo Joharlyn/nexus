@@ -1,12 +1,12 @@
 # Nexus Technical Roadmap — current plan
 
-Updated 2026-12-07 after Phase 5.5.2 component validation. See MAINTAINABILITY_VALIDATION.md. This active plan supersedes the historical roadmap reproduced below; the old phase numbering is retained solely as original planning evidence. Dates are evidence dates, not deadlines. See FUNCTIONAL_SCOPE_VALIDATION.md, ACADEMIC_TRACEABILITY.md and SESSION_HANDOFF.md.
+Updated 2026-12-07 after final Phase 5 technical validation. See FINAL_TECHNICAL_CHECKPOINT.md. This active plan supersedes the historical roadmap reproduced below; the old phase numbering is retained solely as original planning evidence. Dates are evidence dates, not deadlines. See FUNCTIONAL_SCOPE_VALIDATION.md, ACADEMIC_TRACEABILITY.md and SESSION_HANDOFF.md.
 
 ## Completed engineering milestones
 
 | Phase | Status / evidence |
 |---|---|
-| 1 — Foundations | Implemented; clean-checkout setup still to verify in 5.5.3 |
+| 1 — Foundations | Implemented; Windows and Linux clean-source verification passed |
 | 2 — Workflow and execution foundation | Implemented; prior deliverables |
 | 3 — Advanced orchestration | Implemented; conditions, retries and credentials |
 | 4 — Analytics and observability | Published 76587ae |
@@ -19,20 +19,20 @@ Updated 2026-12-07 after Phase 5.5.2 component validation. See MAINTAINABILITY_V
 | 5.4.4 — Workspace and account settings | Published 2d9fbd6 |
 | 5.4.5 — Functional scope validation | Published 6ac9800; 946/946 joint tests, six builds, academic review and integrity passed |
 
-## 5.5 — Code Quality (in progress)
+## 5.5 — Code Quality (validated)
 
-- 5.5.1 Linting & Static Analysis: API/web 47 findings resolved, zero lint errors/warnings, 447/447 rerun, targeted browser smoke and SQL integrity verified; published `69f0013`. See CODE_QUALITY_VALIDATION.md; remaining 30/90-day filter browser evidence tracked in 5.5.6.
-- 5.5.2 Maintainability & Dependency Review: implementation and targeted validation complete; 951/951 component tests, six builds, zero known advisories in both audits, zero API/web lint findings; documentation checkpoint prepared. See MAINTAINABILITY_VALIDATION.md. Full 967-case reference regression remains for 5.5.6.
-- 5.5.3 Monorepo Scripts & Reproducibility: validated 2026-12-07 on ef4aca6; frozen clean Windows checkout, 6 builds, 951/951 tests, unchanged coverage, lint and audits passed. See REPRODUCIBILITY_VALIDATION.md. Secondary web lockfile retained; Linux CI and independent integration regression pending.
-- 5.5.4 OpenAPI Documentation: static OpenAPI 3.1 contract and inventory check implemented and locally validated (37 operations, 24 paths, 58 schemas); interactive docs not mounted. Full standards lint and runtime response conformance are not yet verified. See API_DOCUMENTATION.md.
-- 5.5.5 Continuous Integration: workflow implemented; remote Linux execution and fresh database migration acceptance pending. See CONTINUOUS_INTEGRATION.md.
-- 5.5.6 Final Technical Regression: rerun full applicable test baseline and coverage, review dependency/security evidence, repository and data integrity; complete remaining 30/90-day filter browser evidence if not already recorded.
+- 5.5.1 Linting & Static Analysis: API/web lint findings resolved; final regression and both audits passed. See CODE_QUALITY_VALIDATION.md.
+- 5.5.2 Maintainability & Dependency Review: Maintainability and dependency alignment published at 1ed4b61; TypeScript 6.0.3 and direct Node types 24.19.0. See MAINTAINABILITY_VALIDATION.md.
+- 5.5.3 Monorepo Scripts & Reproducibility: Centralized tooling and Windows clean checkout verified at ef4aca6; Linux CI verified subsequently. See REPRODUCIBILITY_VALIDATION.md and LOCAL_SETUP.md. Secondary web lockfile retained; no mass line-ending normalization.
+- 5.5.4 OpenAPI Documentation: Static OpenAPI 3.1 contract inventory verified, published at a709441 (37 operations, 24 paths, 58 schemas); no interactive docs mounted. Full standards lint and exhaustive runtime response conformance remain unverified. See API_DOCUMENTATION.md.
+- 5.5.5 Continuous Integration: First Linux CI run succeeded on c8f9205, including fresh database migrations, regression floor/no-skips guard and integrity. See CONTINUOUS_INTEGRATION.md.
+- 5.5.6 Final Technical Regression: All 967 local baseline cases validated, four fingerprints matched, eight migrations applied and 7/30/90-day Dashboard browser smoke passed. See FINAL_TECHNICAL_CHECKPOINT.md.
 
 ## 5.6 — Technical Checkpoint
 
-Consolidate stable code, documentation, outstanding risks and evidence before visual redesign. Do not treat this as production release.
+Technical acceptance verified on 2026-12-07 at `c8f9205`: 967 local baseline cases passed across the clean-checkout and independent runs; first Linux CI succeeded; four historical fingerprints, eight applied migrations and Dashboard browser smoke passed. See FINAL_TECHNICAL_CHECKPOINT.md. Publication of this document establishes the technical checkpoint, not a production release.
 
-## 6 — UI/UX (planned)
+## 6 — UI/UX (next; implementation pending)
 
 Visual identity/design system; application shell and navigation; authentication and onboarding; dashboard/analytics; API Registry and Credentials; workflow editor and version management; executions and observability; account and workspace settings; responsive design and accessibility. Preserve all functional and permission contracts. Include user-reported persistent account menu and Sign out independent of page scrolling; keyboard/focus access and mobile layout. Address Settings validation/button states and stale notices, workflow publication feedback and read-only inspector, conflict recovery, endpoint JSON preview and other recorded UX backlog. Also correct endpoint cards at narrow widths, form label/id/name/autocomplete issues and default browser metadata. Exact design subject to review.
 
