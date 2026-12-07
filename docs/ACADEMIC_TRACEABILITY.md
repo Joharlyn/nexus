@@ -89,3 +89,7 @@ The original proposal section 4 ten functional capabilities are implemented (inc
 ## 5.5.2 — Maintainability and dependency evidence (2026-12-07)
 
 Implementation commits: Node Types `ff2c3048b26751e8f6676c7ccbacf1c84af66077`, TypeScript `443f45cedd3ca8a9be2c3462a8de41e4b3e64109`. Three targeted consolidation groups reduced independent implementations from 12 to 3 (75% for these groups, not repository-wide duplication). Four direct Node type declarations aligned to 24.19.0; six TypeScript declarations pinned to 6.0.3. Operator output confirms six successful builds, 951/951 component cases, API coverage 85.90% statements / 81.51% branches / 87.12% functions / 86.63% lines, and zero known dependency advisories in production and complete audits. The 967 accumulated baseline includes 16 independent cases awaiting fresh regression. See MAINTAINABILITY_VALIDATION.md for boundaries. This supports maintainability, reproducibility and testing evidence for Chapter IV; it is not independent user evaluation, deployment certification, or proof of global coverage. OpenAPI, CI, formal browser E2E, reproducible deployment, user validation and thesis/manual remain open.
+
+## Reproducibility evidence — 2026-12-07
+
+Published tooling `ef4aca6`; a clean Windows worktree passed frozen installation, six builds, 951/951 tests, unchanged API coverage and both dependency audits. See REPRODUCIBILITY_VALIDATION.md and LOCAL_SETUP.md. Linux CI and final independent regression are pending.
