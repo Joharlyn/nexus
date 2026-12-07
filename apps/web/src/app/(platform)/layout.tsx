@@ -1,17 +1,13 @@
 import { AuthGuard } from '@/components/auth-guard';
 import { Sidebar } from '@/components/sidebar';
 
-export default function PlatformLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function PlatformLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <AuthGuard>
-      <div className="flex min-h-screen bg-black text-white">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:rounded-lg focus:bg-cyan-200 focus:px-4 focus:py-2 focus:text-zinc-950">Skip to main content</a>
+      <div className="flex min-h-dvh flex-col bg-black text-white lg:flex-row">
         <Sidebar />
-
-        <main className="min-w-0 flex-1 p-10">
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:p-10">
           {children}
         </main>
       </div>
