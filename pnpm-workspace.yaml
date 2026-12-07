@@ -11,6 +11,10 @@ allowBuilds:
   unrs-resolver: true
 overrides:
   "cross-spawn@>=7.0.0 <7.1.1": "7.1.1"
+  "test-exclude@7.0.2>glob": "14.0.6"
+  "@jest/reporters@30.5.2>glob": "14.0.6"
+  "jest-config@30.5.2>glob": "14.0.6"
+  "jest-runtime@30.5.2>glob": "14.0.6"
   "@prisma/config@7.10.1>effect": "3.22.1"
   "qs@6.16.0": "6.16.1"
   "body-parser@>=2.0.0 <2.4.0": "2.4.0"
