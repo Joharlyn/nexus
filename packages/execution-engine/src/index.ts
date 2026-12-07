@@ -48,3 +48,5 @@ export * from './retry-attempt-persistence';
 export * from './credential-config';
 
 export { OutboundPolicyError } from './outbound-policy-error';
+
+export { readExecutionRedisConnection } from './execution-redis-connection';

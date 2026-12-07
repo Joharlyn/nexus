@@ -16,6 +16,7 @@ import {
 
 import {
   EXECUTION_QUEUE_NAME,
+  readExecutionRedisConnection,
   ExecutionEngine,
   type ExecutionJobData,
 } from '@nexus/execution-engine';
@@ -23,29 +24,6 @@ import {
 import {
   PrismaExecutionStore,
 } from './prisma-execution-store';
-
-function readRedisPort(
-  value: string | undefined,
-) {
-  if (!value) {
-    return 6379;
-  }
-
-  const port =
-    Number(value);
-
-  if (
-    !Number.isInteger(port) ||
-    port <= 0 ||
-    port > 65535
-  ) {
-    throw new Error(
-      'REDIS_PORT must be a valid TCP port.',
-    );
-  }
-
-  return port;
-}
 
 async function bootstrap() {
   const transport = createSecureHttpTransport(readOutboundPolicy(
@@ -60,14 +38,10 @@ async function bootstrap() {
     );
   }
 
-  const redisHost =
-    process.env.REDIS_HOST?.trim() ||
-    '127.0.0.1';
-
-  const redisPort =
-    readRedisPort(
-      process.env.REDIS_PORT,
-    );
+  const redisConnection = readExecutionRedisConnection(
+    process.env.REDIS_HOST,
+    process.env.REDIS_PORT,
+  );
 
   const adapter =
     new PrismaPg({
@@ -102,13 +76,7 @@ async function bootstrap() {
       },
 
       {
-        connection: {
-          host:
-            redisHost,
-
-          port:
-            redisPort,
-        },
+        connection: redisConnection,
 
         /*
          * We can process several independent

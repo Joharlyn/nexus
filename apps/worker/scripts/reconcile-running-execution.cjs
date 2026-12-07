@@ -3,7 +3,7 @@ require('dotenv/config');
 const { PrismaClient } = require('@nexus/database');
 const { PrismaPg } = require('@prisma/adapter-pg');
 const { Queue } = require('bullmq');
-const { EXECUTION_QUEUE_NAME } = require('@nexus/execution-engine');
+const { EXECUTION_QUEUE_NAME, readExecutionRedisConnection } = require('@nexus/execution-engine');
 const { createQueueObserver } = require('./pending-reconciliation.cjs');
 const { inspectRunning, reconcileRunning } = require('./running-reconciliation.cjs');
 async function main() {
@@ -11,9 +11,7 @@ async function main() {
   if (!(args.length === 2 || args.length === 4) || args[0] !== '--id' || !/^[A-Za-z0-9_-]{1,128}$/.test(args[1]) || (args.length === 4 && (args[2] !== '--apply' || args[3] !== '--maintenance-confirmed'))) throw new Error('Usage: reconcile-running-execution.cjs --id ID [--apply --maintenance-confirmed]');
   const apply = args.length === 4;
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL required.');
-  const host = process.env.REDIS_HOST?.trim() || '127.0.0.1';
-  const port = Number(process.env.REDIS_PORT || 6379);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid Redis port.');
+  const { host, port } = readExecutionRedisConnection(process.env.REDIS_HOST, process.env.REDIS_PORT);
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 }) });
   const observer = createQueueObserver(Queue, EXECUTION_QUEUE_NAME, host, port);
   try {
