@@ -128,7 +128,7 @@ suite('Identity security HTTP and isolated PostgreSQL integration', () => {
       server().post('/auth/register').send(race),
     ]);
     expect(arrivals).toBe(2);
-    expect(results.map(res => res.status).sort()).toEqual([201, 409]);
+    expect(results.map(res => res.status).sort((a, b) => a - b)).toEqual([201, 409]);
     const created = results.find(res => res.status === 201)!;
     expect(created.body.role).toBe('OWNER');
     expect(created.body.user).not.toHaveProperty('passwordHash');

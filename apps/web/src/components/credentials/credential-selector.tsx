@@ -6,11 +6,14 @@ import { credentialApi } from './credential-api';
 import { credentialKindLabels, matchingCredentials, readCredentialList } from './credential-client';
 
 export function useCredentialOptions(apiId: string, baseUrl: string) {
-  const [state, setState] = useState<{ apiId: string; rows: CredentialMetadata[]; loading: boolean; error: string }>({ apiId: '', rows: [], loading: true, error: '' });
+  const [state, setState] = useState<{ apiId: string; rows: CredentialMetadata[]; loading: boolean; error: string }>({ apiId, rows: [], loading: true, error: '' });
   const [revision, setRevision] = useState(0);
+  // Invalidate the previous API's options before rendering a different resource.
+  if (state.apiId !== apiId) {
+    setState({ apiId, rows: [], loading: true, error: '' });
+  }
   useEffect(() => {
     const abort = new AbortController();
-    setState({ apiId, rows: [], loading: true, error: '' });
     void (async () => {
       try {
         const rows = readCredentialList(await credentialApi(`/credentials?apiId=${encodeURIComponent(apiId)}`, { signal: abort.signal }));

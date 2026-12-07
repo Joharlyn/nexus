@@ -3,7 +3,7 @@ import { WorkspaceRole } from '@nexus/database';
 import { PrismaService } from '../prisma/prisma.service';
 
 function displayName(value: unknown): string {
-  if (typeof value !== 'string' || /[\u0000-\u001f\u007f-\u009f]/u.test(value) || Array.from(value).length > 100) {
+  if (typeof value !== 'string' || Array.from(value).some(character => { const code = character.charCodeAt(0); return code <= 0x1f || (code >= 0x7f && code <= 0x9f); }) || Array.from(value).length > 100) {
     throw new BadRequestException('Invalid display name.');
   }
   const name = value.trim();

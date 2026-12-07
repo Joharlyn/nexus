@@ -74,7 +74,11 @@ function checkedCredentialPreview(bytes: Uint8Array, json: boolean, sensitive: r
           if (contains(key)) return;
           stack.push({value:child,depth:item.depth+1});
         }
-      } else if (contains(String(item.value))) return;
+      } else if (typeof item.value === 'string' || typeof item.value === 'number' || typeof item.value === 'boolean') {
+        if (contains(String(item.value))) return;
+      } else {
+        return; // Unexpected non-JSON value: omit the credentialed preview.
+      }
     }
     const normalized = JSON.stringify(value);
     if (contains(normalized)) return;

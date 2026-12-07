@@ -3,7 +3,7 @@ import { createSecureHttpTransport, readOutboundPolicy, OutboundPolicyError } fr
 import type { HttpTransport } from '@nexus/execution-engine';
 import { EndpointTestAdmission, executeEndpointTest, prepareEndpointTest, MAX_ENDPOINT_PREVIEW_BYTES } from './endpoint-test-runner';
 
-const prepare = (config: unknown = undefined) => prepareEndpointTest('https://example.com', 'GET', '/products/:id', config ?? {pathParameters:{id:'7'}});
+const prepare = (config?: unknown) => prepareEndpointTest('https://example.com', 'GET', '/products/:id', config ?? {pathParameters:{id:'7'}});
 
 describe('Standalone endpoint test runner', () => {
   test('resolves registered URL, encodes parameters and preserves JSON body', () => {

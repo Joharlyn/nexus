@@ -41,8 +41,10 @@ export function credentialSelectionError(id: string, rows: readonly CredentialMe
   return rows.some(row => row.id === id) ? '' : 'Saved credential is unavailable for this API origin. Select another or explicitly remove it.';
 }
 export function withCredentialSelection(config: HttpRequestConfig, id: string): HttpRequestConfig {
-  const { credentialReference: _previous, ...rest } = config;
-  return id ? { ...rest, credentialReference: normalizeCredentialReference({ credentialId: id }) } : rest;
+  const next = { ...config };
+  if (id) next.credentialReference = normalizeCredentialReference({ credentialId: id });
+  else delete next.credentialReference;
+  return next;
 }
 export function credentialRequestError(status: number): string {
   switch (status) {

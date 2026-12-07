@@ -6,6 +6,7 @@ import { EndpointTestPanel } from '@/components/endpoints/endpoint-test-panel';
 import Link from 'next/link';
 import {
   FormEvent,
+  useCallback,
   useEffect,
   useState,
 } from 'react';
@@ -93,9 +94,9 @@ export default function ApiDetailsPage() {
     useState(false);
   const [error, setError] = useState('');
 
-  function handleUnauthorized() {
+  const handleUnauthorized = useCallback(() => {
     router.replace('/login');
-  }
+  }, [router]);
 
   useEffect(() => {
     async function loadApiDetails() {
@@ -157,7 +158,7 @@ export default function ApiDetailsPage() {
     }
 
     void loadApiDetails();
-  }, [apiId, router]);
+  }, [apiId, router, handleUnauthorized]);
 
   async function handleCreateEndpoint(
     event: FormEvent<HTMLFormElement>,

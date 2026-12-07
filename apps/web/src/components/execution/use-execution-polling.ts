@@ -31,6 +31,10 @@ export function useExecutionPolling<T>({
 }: PollingOptions<T>) {
   const router = useRouter();
   const [state, setState] = useState<PollingState<T>>(() => initialState<T>(endpoint));
+  // Reset on resource changes, before rendering any previous execution data.
+  if (state.endpoint !== endpoint) {
+    setState(initialState<T>(endpoint));
+  }
 
   useEffect(() => {
     let disposed = false;
@@ -101,7 +105,6 @@ export function useExecutionPolling<T>({
       }
     }
 
-    setState(initialState<T>(endpoint));
     void load();
     return () => {
       disposed = true;

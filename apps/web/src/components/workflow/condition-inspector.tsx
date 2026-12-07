@@ -173,7 +173,7 @@ function ConditionDialog({ node, nodes, edges, onApply, onCancel }: Omit<Inspect
         <section className="space-y-2 rounded-lg border border-zinc-800 p-4 text-xs leading-relaxed">
           <p className="font-semibold text-zinc-200">Validation</p>
           {configError ? <p role="alert" className="text-red-300">{configError}</p> : graphWarning ? <p role="status" className="text-amber-300">{graphWarning} You can apply this draft, but Validate must pass before Run.</p> : <p className="text-emerald-300">Configuration is valid. Branches and runtime values are checked separately.</p>}
-          <p className="text-zinc-400">Equality is strict: number 84 is not string "84". Ordering operators require numbers. Objects and arrays are not supported; missing values fail rather than selecting FALSE.</p>
+          <p className="text-zinc-400">Equality is strict: number 84 is not string &quot;84&quot;. Ordering operators require numbers. Objects and arrays are not supported; missing values fail rather than selecting FALSE.</p>
         </section>
       </div>
       <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800 bg-zinc-950 px-6 py-4">

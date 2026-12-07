@@ -50,7 +50,7 @@ export function readVerifiedAccessIdentity(payload: unknown, now = Math.floor(Da
   const { sub, email, iss, aud, iat, exp, nbf } = payload as Record<string, unknown>;
   if (iss !== ACCESS_TOKEN_ISSUER || aud !== ACCESS_TOKEN_AUDIENCE) return;
   if (typeof sub !== 'string' || sub.length === 0 || sub.length > 128 || /[^A-Za-z0-9_-]/.test(sub)) return;
-  if (typeof email !== 'string' || email.length === 0 || email.length > 320 || /[\s\x00-\x1f\x7f]/u.test(email)) return;
+  if (typeof email !== 'string' || email.length === 0 || email.length > 320 || /\s/u.test(email) || Array.from(email).some(character => { const code = character.charCodeAt(0); return code <= 0x1f || code === 0x7f; })) return;
   if (typeof iat !== 'number' || !Number.isSafeInteger(iat) || iat <= 0 || iat > now) return;
   if (typeof exp !== 'number' || !Number.isSafeInteger(exp) || exp <= now || exp <= iat || exp - iat > ACCESS_TOKEN_TTL_SECONDS) return;
   if (nbf !== undefined && (typeof nbf !== 'number' || !Number.isSafeInteger(nbf) || nbf > now || nbf >= exp)) return;

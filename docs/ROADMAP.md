@@ -1,6 +1,6 @@
 # Nexus Technical Roadmap — current plan
 
-Updated 2026-12-07 after 5.4.5 joint functional regression on `2d9fbd6`. This active plan supersedes the historical roadmap reproduced below; the old phase numbering is retained solely as original planning evidence. Dates are evidence dates, not deadlines. See FUNCTIONAL_SCOPE_VALIDATION.md, ACADEMIC_TRACEABILITY.md and SESSION_HANDOFF.md.
+Updated 2026-12-07 after 5.5.1 lint/static validation, based on `6ac9800`. This active plan supersedes the historical roadmap reproduced below; the old phase numbering is retained solely as original planning evidence. Dates are evidence dates, not deadlines. See FUNCTIONAL_SCOPE_VALIDATION.md, ACADEMIC_TRACEABILITY.md and SESSION_HANDOFF.md.
 
 ## Completed engineering milestones
 
@@ -17,16 +17,16 @@ Updated 2026-12-07 after 5.4.5 joint functional regression on `2d9fbd6`. This ac
 | 5.4.2 — Registration UI | Published e8c3f39 |
 | 5.4.3 — Workflow version lifecycle | Published aabcaea |
 | 5.4.4 — Workspace and account settings | Published 2d9fbd6 |
-| 5.4.5 — Functional scope validation | 946/946 joint tests, six builds, academic review and integrity passed; documentation checkpoint publication pending |
+| 5.4.5 — Functional scope validation | Published 6ac9800; 946/946 joint tests, six builds, academic review and integrity passed |
 
-## 5.5 — Code Quality (next)
+## 5.5 — Code Quality (in progress)
 
-- 5.5.1 Linting & Static Analysis: capture current API and web diagnostics; classify and fix genuine issues without blanket suppression; preserve behavior.
+- 5.5.1 Linting & Static Analysis: API/web 47 findings resolved, zero lint errors/warnings, 447/447 rerun, targeted browser smoke and SQL integrity verified; checkpoint publication pending. See CODE_QUALITY_VALIDATION.md; remaining 30/90-day filter browser evidence tracked in 5.5.6.
 - 5.5.2 Maintainability & Dependency Review: targeted duplication and type hygiene, dependency audits, review outstanding dev-only advisories and lockfiles; no indiscriminate major upgrades.
-- 5.5.3 Monorepo Scripts & Reproducibility: shared build/test commands, generated-client and package build ordering, isolated fixtures, clean-checkout validation. Verify whether web lockfile is redundant before removing; preserve Prisma migration lock. Address setup docs and line ending policy deliberately.
+- 5.5.3 Monorepo Scripts & Reproducibility: shared build/test commands, generated-client and package build ordering, isolated fixtures, clean-checkout validation. Verify whether web lockfile is redundant before removing; preserve Prisma migration lock. Address setup docs, isolated credential key provisioning and line ending policy deliberately.
 - 5.5.4 OpenAPI Documentation: document actual Nexus HTTP API/auth/errors and payloads; protect or disable interactive docs in production as appropriate. Not external API import.
 - 5.5.5 Continuous Integration: GitHub Actions with pinned tools, isolated services, deterministic local tests, build and lint; external diagnostics separate, no real secrets.
-- 5.5.6 Final Technical Regression: rerun full applicable test baseline and coverage, review dependency/security evidence, repository and data integrity.
+- 5.5.6 Final Technical Regression: rerun full applicable test baseline and coverage, review dependency/security evidence, repository and data integrity; complete remaining 30/90-day filter browser evidence if not already recorded.
 
 ## 5.6 — Technical Checkpoint
 
@@ -34,7 +34,7 @@ Consolidate stable code, documentation, outstanding risks and evidence before vi
 
 ## 6 — UI/UX (planned)
 
-Visual identity/design system; application shell and navigation; authentication and onboarding; dashboard/analytics; API Registry and Credentials; workflow editor and version management; executions and observability; account and workspace settings; responsive design and accessibility. Preserve all functional and permission contracts. Include user-reported persistent account menu and Sign out independent of page scrolling; keyboard/focus access and mobile layout. Address Settings validation/button states and stale notices, workflow publication feedback and read-only inspector, conflict recovery, endpoint JSON preview and other recorded UX backlog. Exact design subject to review.
+Visual identity/design system; application shell and navigation; authentication and onboarding; dashboard/analytics; API Registry and Credentials; workflow editor and version management; executions and observability; account and workspace settings; responsive design and accessibility. Preserve all functional and permission contracts. Include user-reported persistent account menu and Sign out independent of page scrolling; keyboard/focus access and mobile layout. Address Settings validation/button states and stale notices, workflow publication feedback and read-only inspector, conflict recovery, endpoint JSON preview and other recorded UX backlog. Also correct endpoint cards at narrow widths, form label/id/name/autocomplete issues and default browser metadata. Exact design subject to review.
 
 ## 7 — QA & Release (planned)
 

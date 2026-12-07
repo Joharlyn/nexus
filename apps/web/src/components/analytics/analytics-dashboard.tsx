@@ -54,6 +54,6 @@ export function AnalyticsDashboard({summary}:{summary:AnalyticsSummary}) {
       <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">{[{label:'Unavailable histories',value:number(r.unavailableSteps)},{label:'Invalid histories',value:number(r.invalidSteps)},{label:'Failed after retry',value:observed(r.failedStepsWithRetries)},{label:'Terminal failures',value:observed(r.terminalFailureSteps)},{label:'Open histories',value:observed(r.openHistorySteps)}].map(item=><div key={item.label}><dt className="text-xs text-zinc-400">{item.label}</dt><dd className="mt-1 text-xl font-medium tabular-nums">{item.value}</dd></div>)}</dl><p className="mt-4 text-xs text-zinc-400">An open history ends with a scheduled retry; that retry is not counted until completed. Recovery is observed, not proof of causality.</p></div>
     </section>
     <div className="grid gap-4 xl:grid-cols-2"><WorkflowList title="Recently executed workflows" description="Up to 5 current workflows by most recent run in this period." items={summary.recentWorkflows}/><WorkflowList title="Workflows with failures" description="Up to 5 current workflows by failed run count in this period." items={summary.failingWorkflows} failing/></div>
-    <p className="text-xs text-zinc-500">Deleted workflows' surviving runs remain in overall metrics, but not in current-workflow lists.</p>
+    <p className="text-xs text-zinc-500">Deleted workflows&apos; surviving runs remain in overall metrics, but not in current-workflow lists.</p>
   </div>;
 }

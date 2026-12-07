@@ -96,7 +96,6 @@ export default function CredentialsPage() {
   const [filter, setFilter] = useState('');
   useEffect(() => {
     const abort = new AbortController();
-    setLoading(true); setError(''); setRows([]); setApis([]); setReplacement(null);
     void (async () => {
       try {
         const [apiResult, credentialResult] = await Promise.all([credentialApi('/apis', { signal: abort.signal }), credentialApi('/credentials', { signal: abort.signal })]);
@@ -107,6 +106,10 @@ export default function CredentialsPage() {
     })();
     return () => abort.abort();
   }, [refresh]);
+  function refreshCredentials() {
+    setNotice(''); setLoading(true); setError(''); setRows([]); setApis([]); setReplacement(null);
+    setRefresh(n => n + 1);
+  }
   async function remove(row: CredentialMetadata) {
     if (busy || !window.confirm(`Delete ${row.name}? Workflows referencing it will need another credential before they can run.`)) return;
     setBusy(true); setError(''); setNotice('');
@@ -123,7 +126,7 @@ export default function CredentialsPage() {
     <header className="mb-10"><p className="mb-3 text-sm font-medium uppercase tracking-[0.25em] text-zinc-500">Workspace security</p><h1 className="text-4xl font-semibold tracking-tight">Credentials</h1><p className="mt-3 text-zinc-400">Manage encrypted authentication for registered APIs. Workspace owners only.</p></header>
     {error && <p role="alert" className="mb-5 rounded-lg border border-red-900/50 bg-red-950/20 p-4 text-sm text-red-300">{error}</p>}
     {notice && <p role="status" className="mb-5 text-sm text-emerald-300">{notice}</p>}
-    <div className="mb-4 flex items-center justify-between gap-3"><Link href="/apis" className="text-sm text-zinc-400 hover:text-white">API Registry</Link><button type="button" className={button} disabled={busy || loading} onClick={() => { setNotice(''); setLoading(true); setRefresh(n => n + 1); }}>Refresh</button></div>
+    <div className="mb-4 flex items-center justify-between gap-3"><Link href="/apis" className="text-sm text-zinc-400 hover:text-white">API Registry</Link><button type="button" className={button} disabled={busy || loading} onClick={refreshCredentials}>Refresh</button></div>
     {loading ? <p className="rounded-xl border border-zinc-800 p-6 text-zinc-400">Loading credentials…</p> : <div className="grid gap-8 lg:grid-cols-[380px_minmax(0,1fr)]">
       {!apis.length ? <section className="rounded-xl border border-zinc-800 p-6 text-sm text-zinc-400">{error ? 'Credential management is unavailable until the list loads successfully.' : 'Register an API before creating a credential.'}</section> : <CredentialForm key={replacement?.id ?? 'create'} apis={apis} replacement={replacement} busy={busy} onBusy={setBusy} onCancel={() => setReplacement(null)} onDone={row => { setRows(current => [row, ...current.filter(item => item.id !== row.id)]); setNotice(replacement ? 'Secret replaced.' : 'Credential created.'); setReplacement(null); setError(''); }}/>}
       <section className="space-y-4 min-w-0">

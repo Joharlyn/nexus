@@ -42,7 +42,7 @@ const RANGE_DAYS: Record<AnalyticsRange, number> = { '7d': 7, '30d': 30, '90d': 
 export class AnalyticsRangeError extends Error {
   constructor() { super('Analytics range must be 7d, 30d or 90d.'); this.name = 'AnalyticsRangeError'; }
 }
-export function parseAnalyticsRange(value: unknown = undefined): AnalyticsRange {
+export function parseAnalyticsRange(value?: unknown): AnalyticsRange {
   if (value === undefined) return '7d';
   if (value === '7d' || value === '30d' || value === '90d') return value;
   throw new AnalyticsRangeError();
