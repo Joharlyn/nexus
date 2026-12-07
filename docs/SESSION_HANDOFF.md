@@ -212,3 +212,7 @@ Implementation commit `2d9fbd6dfa1384777d383c7c8050a89a11660b7b` verified clean 
 ## 5.5.3 reproducibility checkpoint — 2026-12-07
 
 Published tooling `ef4aca6`; a clean Windows worktree passed frozen installation, six builds, 951/951 tests, unchanged API coverage and both dependency audits. See REPRODUCIBILITY_VALIDATION.md and LOCAL_SETUP.md. Linux CI and final independent regression are pending.
+
+## 5.5.4 / 5.5.5 — OpenAPI and CI
+
+OpenAPI static inventory passed locally (37 operations, 24 paths, 58 schemas). CI workflow and regression evidence guard implemented; remote execution, fresh migration verification and final independent regression remain pending. See API_DOCUMENTATION.md and CONTINUOUS_INTEGRATION.md.

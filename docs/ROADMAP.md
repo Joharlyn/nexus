@@ -24,8 +24,8 @@ Updated 2026-12-07 after Phase 5.5.2 component validation. See MAINTAINABILITY_V
 - 5.5.1 Linting & Static Analysis: API/web 47 findings resolved, zero lint errors/warnings, 447/447 rerun, targeted browser smoke and SQL integrity verified; published `69f0013`. See CODE_QUALITY_VALIDATION.md; remaining 30/90-day filter browser evidence tracked in 5.5.6.
 - 5.5.2 Maintainability & Dependency Review: implementation and targeted validation complete; 951/951 component tests, six builds, zero known advisories in both audits, zero API/web lint findings; documentation checkpoint prepared. See MAINTAINABILITY_VALIDATION.md. Full 967-case reference regression remains for 5.5.6.
 - 5.5.3 Monorepo Scripts & Reproducibility: validated 2026-12-07 on ef4aca6; frozen clean Windows checkout, 6 builds, 951/951 tests, unchanged coverage, lint and audits passed. See REPRODUCIBILITY_VALIDATION.md. Secondary web lockfile retained; Linux CI and independent integration regression pending.
-- 5.5.4 OpenAPI Documentation: document actual Nexus HTTP API/auth/errors and payloads; protect or disable interactive docs in production as appropriate. Not external API import.
-- 5.5.5 Continuous Integration: GitHub Actions with pinned tools, isolated services, deterministic local tests, build and lint; external diagnostics separate, no real secrets.
+- 5.5.4 OpenAPI Documentation: static OpenAPI 3.1 contract and inventory check implemented and locally validated (37 operations, 24 paths, 58 schemas); interactive docs not mounted. Full standards lint and runtime response conformance are not yet verified. See API_DOCUMENTATION.md.
+- 5.5.5 Continuous Integration: workflow implemented; remote Linux execution and fresh database migration acceptance pending. See CONTINUOUS_INTEGRATION.md.
 - 5.5.6 Final Technical Regression: rerun full applicable test baseline and coverage, review dependency/security evidence, repository and data integrity; complete remaining 30/90-day filter browser evidence if not already recorded.
 
 ## 5.6 — Technical Checkpoint

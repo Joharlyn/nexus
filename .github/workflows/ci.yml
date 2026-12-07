@@ -1,0 +1,81 @@
+name: Nexus technical verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexus-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_API_URL: http://localhost:3001
+      NEXUS_ANALYTICS_TEST_DATABASE_URL: postgresql://nexus_test:nexus_ci_fixture_only@127.0.0.1:55432/nexus_analytics_test?schema=public
+      NO_COLOR: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: nexus_test
+          POSTGRES_PASSWORD: nexus_ci_fixture_only
+          POSTGRES_DB: nexus_analytics_test
+        ports:
+          - '127.0.0.1:55432:5432'
+        options: >-
+          --health-cmd "pg_isready -U nexus_test -d nexus_analytics_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports:
+          - '127.0.0.1:56379:6379'
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - name: Check out source
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '24.21.0'
+          package-manager-cache: false
+      - name: Install pinned pnpm
+        run: |
+          npm install --global pnpm@12.8.1
+          test "$(node --version)" = v24.21.0
+          test "$(pnpm --version)" = 12.8.1
+      - name: Frozen workspace installation
+        run: pnpm install --frozen-lockfile
+      - name: Validate OpenAPI inventory
+        run: node scripts/check-openapi.cjs
+      - name: Apply committed migrations to disposable database
+        run: |
+          node -e 'require("./scripts/monorepo.cjs").isolatedUrl(process.env.NEXUS_ANALYTICS_TEST_DATABASE_URL)'
+          export DATABASE_URL="$NEXUS_ANALYTICS_TEST_DATABASE_URL"
+          pnpm --dir apps/api exec prisma migrate deploy --config prisma7.config.ts
+          pnpm --dir apps/api exec prisma migrate status --config prisma7.config.ts
+      - name: Verify builds, regression, lint and audits
+        shell: bash
+        run: |
+          set -o pipefail
+          pnpm run verify 2>&1 | tee "$RUNNER_TEMP/nexus-verify.log"
+      - name: Enforce regression floor and no skipped tests
+        run: node scripts/check-ci-results.cjs "$RUNNER_TEMP/nexus-verify.log"
+      - name: Check repository integrity
+        run: |
+          git diff --check
+          git status --short --untracked-files=all
+          test -z "$(git status --porcelain --untracked-files=all)"
