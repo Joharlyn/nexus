@@ -39,3 +39,9 @@ The approved Signature experience is preserved. The boot field now drifts contin
 ## 6.2f — Logo-only introduction
 
 Supersedes the initialization sequence in 6.2c–6.2e. The loading-style screen, activity bar, wordmark glow, and convergence phase are removed. The first canvas frame shows the existing particle monogram fully formed for 500 ms, followed by the unchanged 1,300 ms dispersion and backdrop reveal (1.8 s total). A plain dark cover before hydration prevents an old SVG or form flash. Skip, Escape, reduced-motion and narrow-screen fallback, replay on auth-layout mount, the fail-open safeguards and continuity between auth routes remain. No changes to the final authentication layout, live particle field, route transitions, forms, Dashboard or backend. Browser acceptance pending.
+
+## 6.2 acceptance and 6.3 — Resource management
+
+The user accepted the final 6.2f logo-only introduction on 2026-12-07. Local production build, lint, 128 frontend tests and diff checks passed; no claim of a completed mobile or accessibility audit. The accepted authentication artwork and route transitions are preserved.
+
+6.3 adds a 400 ms reduced-motion-aware platform entrance after AuthGuard accepts the session, scoped resource surfaces and semantic HTTP method labels, client-side API search, and on-demand API and credential creation forms. Existing endpoint testing, credential validation, write-only secret clearing and request contracts remain unchanged. Browser acceptance and regression pending. No backend or dependency changes.

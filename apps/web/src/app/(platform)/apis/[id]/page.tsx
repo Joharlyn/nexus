@@ -433,7 +433,7 @@ export default function ApiDetailsPage() {
 
   if (isLoading) {
     return (
-      <div className="text-sm text-zinc-500">
+      <div className="text-sm text-zinc-400">
         Loading API...
       </div>
     );
@@ -452,21 +452,21 @@ export default function ApiDetailsPage() {
   }
 
   return (
-    <div className="max-w-6xl">
+    <div className="nexus-resource mx-auto max-w-7xl">
       <Link
         href="/apis"
-        className="mb-8 inline-block text-sm text-zinc-500 transition hover:text-white"
+        className="mb-8 inline-block text-sm text-zinc-400 transition hover:text-white"
       >
         ← Back to APIs
       </Link>
 
-      <div className="mb-10">
+      <div className="mb-7">
         <div className="mb-3 flex items-center justify-between gap-6">
-          <p className="text-sm font-medium uppercase tracking-[0.25em] text-zinc-500">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">
             API Registry
           </p>
 
-          <span className="rounded-full border border-zinc-700 px-3 py-1 text-xs text-zinc-400">
+          <span className="rounded-full border border-[#354650] px-3 py-1 text-xs text-zinc-400">
             REST
           </span>
         </div>
@@ -474,7 +474,7 @@ export default function ApiDetailsPage() {
         {editingApi ? (
           <form
             onSubmit={handleUpdateApi}
-            className="max-w-2xl rounded-2xl border border-zinc-800 bg-zinc-950 p-6"
+            className="max-w-2xl nexus-resource-surface rounded-xl border p-5"
           >
             <h2 className="text-lg font-semibold">
               Edit API
@@ -492,7 +492,7 @@ export default function ApiDetailsPage() {
                     setApiName(event.target.value)
                   }
                   required
-                  className="w-full rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none focus:border-zinc-600"
+                  className="w-full rounded-lg border border-[#293740] bg-[#101820] px-4 py-3 text-sm outline-none focus:border-cyan-400"
                 />
               </div>
 
@@ -510,7 +510,7 @@ export default function ApiDetailsPage() {
                     )
                   }
                   required
-                  className="w-full rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none focus:border-zinc-600"
+                  className="w-full rounded-lg border border-[#293740] bg-[#101820] px-4 py-3 text-sm outline-none focus:border-cyan-400"
                 />
               </div>
 
@@ -527,7 +527,7 @@ export default function ApiDetailsPage() {
                     )
                   }
                   rows={4}
-                  className="w-full resize-none rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none focus:border-zinc-600"
+                  className="w-full resize-none rounded-lg border border-[#293740] bg-[#101820] px-4 py-3 text-sm outline-none focus:border-cyan-400"
                 />
               </div>
 
@@ -535,7 +535,7 @@ export default function ApiDetailsPage() {
                 <button
                   type="submit"
                   disabled={isSavingApi}
-                  className="rounded-lg bg-white px-4 py-2.5 text-sm font-medium text-black transition hover:bg-zinc-200 disabled:opacity-60"
+                  className="rounded-lg bg-cyan-200 px-4 py-2.5 text-sm font-medium text-cyan-950 transition hover:bg-cyan-100 disabled:opacity-60"
                 >
                   {isSavingApi
                     ? 'Saving...'
@@ -547,7 +547,7 @@ export default function ApiDetailsPage() {
                   onClick={() =>
                     setEditingApi(false)
                   }
-                  className="rounded-lg border border-zinc-800 px-4 py-2.5 text-sm text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
+                  className="rounded-lg border border-[#293740] px-4 py-2.5 text-sm text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
                 >
                   Cancel
                 </button>
@@ -555,9 +555,9 @@ export default function ApiDetailsPage() {
             </div>
           </form>
         ) : (
-          <div className="flex items-start justify-between gap-8">
+          <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h1 className="text-4xl font-semibold tracking-tight">
+              <h1 className="text-3xl font-semibold tracking-tight">
                 {api.name}
               </h1>
 
@@ -566,7 +566,7 @@ export default function ApiDetailsPage() {
               </p>
 
               {api.description && (
-                <p className="mt-4 max-w-2xl text-sm leading-6 text-zinc-500">
+                <p className="mt-4 max-w-2xl text-sm leading-6 text-zinc-400">
                   {api.description}
                 </p>
               )}
@@ -578,7 +578,7 @@ export default function ApiDetailsPage() {
                 onClick={() =>
                   setEditingApi(true)
                 }
-                className="rounded-lg border border-zinc-800 px-4 py-2 text-sm text-zinc-300 transition hover:bg-zinc-900 hover:text-white"
+                className="rounded-lg border border-[#293740] px-4 py-2 text-sm text-zinc-300 transition hover:bg-zinc-900 hover:text-white"
               >
                 Edit API
               </button>
@@ -601,13 +601,13 @@ export default function ApiDetailsPage() {
         </div>
       )}
 
-      <div className="grid gap-8 lg:grid-cols-[380px_1fr]">
-        <section className="h-fit rounded-2xl border border-zinc-800 bg-zinc-950 p-6">
+      <div className="grid gap-5 lg:grid-cols-[minmax(270px,340px)_minmax(0,1fr)]">
+        <section className="h-fit nexus-resource-surface rounded-xl border p-5">
           <h2 className="text-lg font-semibold">
             Add endpoint
           </h2>
 
-          <p className="mt-2 text-sm leading-6 text-zinc-500">
+          <p className="mt-2 text-sm leading-6 text-zinc-400">
             Register an operation exposed by this REST API.
           </p>
 
@@ -629,7 +629,7 @@ export default function ApiDetailsPage() {
                 }
                 required
                 placeholder="Get Products"
-                className="w-full rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none placeholder:text-zinc-600 focus:border-zinc-600"
+                className="w-full rounded-lg border border-[#293740] bg-[#101820] px-4 py-3 text-sm outline-none placeholder:text-zinc-400 focus:border-cyan-400"
               />
             </div>
 
@@ -646,7 +646,7 @@ export default function ApiDetailsPage() {
                       .value as HttpMethod,
                   )
                 }
-                className="w-full rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none focus:border-zinc-600"
+                className="w-full rounded-lg border border-[#293740] bg-[#101820] px-4 py-3 text-sm outline-none focus:border-cyan-400"
               >
                 {httpMethods.map(
                   (httpMethod) => (
@@ -675,7 +675,7 @@ export default function ApiDetailsPage() {
                 }
                 required
                 placeholder="/products"
-                className="w-full rounded-lg border border-zinc-800 bg-black px-4 py-3 font-mono text-sm outline-none placeholder:text-zinc-600 focus:border-zinc-600"
+                className="w-full rounded-lg border border-[#293740] bg-[#101820] px-4 py-3 font-mono text-sm outline-none placeholder:text-zinc-400 focus:border-cyan-400"
               />
             </div>
 
@@ -693,14 +693,14 @@ export default function ApiDetailsPage() {
                 }
                 rows={4}
                 placeholder="Optional description"
-                className="w-full resize-none rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none placeholder:text-zinc-600 focus:border-zinc-600"
+                className="w-full resize-none rounded-lg border border-[#293740] bg-[#101820] px-4 py-3 text-sm outline-none placeholder:text-zinc-400 focus:border-cyan-400"
               />
             </div>
 
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full rounded-lg bg-white px-4 py-3 text-sm font-medium text-black transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-60"
+              className="w-full rounded-lg bg-cyan-200 px-4 py-3 text-sm font-medium text-cyan-950 transition hover:bg-cyan-100 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting
                 ? 'Adding endpoint...'
@@ -715,7 +715,7 @@ export default function ApiDetailsPage() {
               Endpoints
             </h2>
 
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1 text-sm text-zinc-400">
               {endpoints.length}{' '}
               {endpoints.length === 1
                 ? 'endpoint'
@@ -725,12 +725,12 @@ export default function ApiDetailsPage() {
           </div>
 
           {endpoints.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-zinc-800 p-10 text-center">
+            <div className="rounded-2xl border border-dashed border-[#293740] p-10 text-center">
               <p className="text-sm text-zinc-400">
                 No endpoints registered yet.
               </p>
 
-              <p className="mt-2 text-xs text-zinc-600">
+              <p className="mt-2 text-xs text-zinc-400">
                 Add the first operation exposed by this API.
               </p>
             </div>
@@ -743,7 +743,7 @@ export default function ApiDetailsPage() {
                 return (
                   <article
                     key={endpoint.id}
-                    className="rounded-2xl border border-zinc-800 bg-zinc-950 p-6"
+                    className="nexus-resource-surface rounded-xl border p-5"
                   >
                     {isEditing ? (
                       <div className="space-y-4">
@@ -754,7 +754,7 @@ export default function ApiDetailsPage() {
                               event.target.value,
                             )
                           }
-                          className="w-full rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none focus:border-zinc-600"
+                          className="w-full rounded-lg border border-[#293740] bg-[#101820] px-4 py-3 text-sm outline-none focus:border-cyan-400"
                         />
 
                         <div className="grid gap-4 md:grid-cols-[140px_1fr]">
@@ -768,7 +768,7 @@ export default function ApiDetailsPage() {
                                   .value as HttpMethod,
                               )
                             }
-                            className="rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none focus:border-zinc-600"
+                            className="rounded-lg border border-[#293740] bg-[#101820] px-4 py-3 text-sm outline-none focus:border-cyan-400"
                           >
                             {httpMethods.map(
                               (httpMethod) => (
@@ -789,7 +789,7 @@ export default function ApiDetailsPage() {
                                 event.target.value,
                               )
                             }
-                            className="rounded-lg border border-zinc-800 bg-black px-4 py-3 font-mono text-sm outline-none focus:border-zinc-600"
+                            className="rounded-lg border border-[#293740] bg-[#101820] px-4 py-3 font-mono text-sm outline-none focus:border-cyan-400"
                           />
                         </div>
 
@@ -803,7 +803,7 @@ export default function ApiDetailsPage() {
                             )
                           }
                           rows={3}
-                          className="w-full resize-none rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none focus:border-zinc-600"
+                          className="w-full resize-none rounded-lg border border-[#293740] bg-[#101820] px-4 py-3 text-sm outline-none focus:border-cyan-400"
                         />
 
                         <div className="flex gap-3">
@@ -814,7 +814,7 @@ export default function ApiDetailsPage() {
                                 endpoint.id,
                               )
                             }
-                            className="rounded-lg bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-zinc-200"
+                            className="rounded-lg bg-cyan-200 px-4 py-2 text-sm font-medium text-cyan-950 transition hover:bg-cyan-100"
                           >
                             Save
                           </button>
@@ -824,15 +824,15 @@ export default function ApiDetailsPage() {
                             onClick={
                               cancelEditingEndpoint
                             }
-                            className="rounded-lg border border-zinc-800 px-4 py-2 text-sm text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
+                            className="rounded-lg border border-[#293740] px-4 py-2 text-sm text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
                           >
                             Cancel
                           </button>
                         </div>
                       </div>
                     ) : (
-                      <div className="flex items-start gap-4">
-                        <span className="min-w-16 rounded-md border border-zinc-700 px-2.5 py-1 text-center font-mono text-xs text-zinc-300">
+                      <div className="flex flex-wrap items-start gap-4">
+                        <span data-method={endpoint.method} className="nexus-method min-w-16 rounded-md border px-2.5 py-1 text-center font-mono text-xs">
                           {endpoint.method}
                         </span>
 
@@ -846,7 +846,7 @@ export default function ApiDetailsPage() {
                           </p>
 
                           {endpoint.description && (
-                            <p className="mt-4 text-sm leading-6 text-zinc-500">
+                            <p className="mt-4 text-sm leading-6 text-zinc-400">
                               {
                                 endpoint.description
                               }
@@ -854,10 +854,10 @@ export default function ApiDetailsPage() {
                           )}
                         </div>
 
-                        <div className="flex shrink-0 flex-wrap gap-2">
+                        <div className="flex flex-wrap gap-2">
                           <button type="button" disabled={isSubmitting || isSavingApi || editingApi || editingEndpointId !== null}
                             onClick={() => setTestingEndpointId(endpoint.id)}
-                            className="rounded-lg border border-zinc-700 px-3 py-2 text-xs text-zinc-200 transition hover:bg-zinc-900 disabled:opacity-50">
+                            className="rounded-lg border border-[#354650] px-3 py-2 text-xs text-zinc-200 transition hover:bg-zinc-900 disabled:opacity-50">
                             Test endpoint
                           </button>
                           <button
@@ -867,7 +867,7 @@ export default function ApiDetailsPage() {
                                 endpoint,
                               )
                             }
-                            className="rounded-lg border border-zinc-800 px-3 py-2 text-xs text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
+                            className="rounded-lg border border-[#293740] px-3 py-2 text-xs text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
                           >
                             Edit
                           </button>

@@ -115,3 +115,19 @@ body {
   .nexus-signature .nexus-auth-art { background-image:url('/nexus-data-flow.svg'); }
   .nexus-signature .nexus-intro-backdrop,.nexus-signature .nexus-intro-ui { display:none; }
 }
+
+/* Phase 6.3: platform reveal and resource surfaces, independent of authentication. */
+.nexus-platform { color-scheme:dark; }
+@media (prefers-reduced-motion:no-preference) {
+  .nexus-platform { animation:nexus-platform-reveal 400ms cubic-bezier(.2,.7,.2,1) both; }
+}
+@keyframes nexus-platform-reveal { from {opacity:0} to {opacity:1} }
+.nexus-resource-surface { background:linear-gradient(145deg,#151d24,#10161c); border-color:#293740; }
+.nexus-resource input:not([type=checkbox]):not([type=radio]),.nexus-resource textarea,.nexus-resource select { color:#f4f8fa; }
+.nexus-resource input::placeholder,.nexus-resource textarea::placeholder { color:#a1a1aa; }
+.nexus-resource a:focus-visible { outline-color:#67e8f9; }
+.nexus-method { background:#17242c; border-color:#354650; color:#d5e7eb; }
+.nexus-method[data-method=GET] { background:#102b29; color:#86efac; border-color:#22534a; }
+.nexus-method[data-method=POST] { background:#102b37; color:#a5f3fc; border-color:#285266; }
+.nexus-method[data-method=PUT],.nexus-method[data-method=PATCH] { background:#32281a; color:#fde68a; border-color:#665233; }
+.nexus-method[data-method=DELETE] { background:#301d24; color:#fecaca; border-color:#663b47; }

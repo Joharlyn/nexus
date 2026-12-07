@@ -7,13 +7,13 @@ import { sessionFetch } from '../session-request';
 import { matchingCredentials, readCredentialList, credentialKindLabels } from '../credentials/credential-client';
 import { buildEndpointTestPayload, configFromDraft, createEndpointDraft, endpointResourcePath, endpointTestError, readEndpointTestResult, readSavedEndpointConfig, type EndpointTarget, type EndpointDraft, type EndpointTestResult } from './endpoint-test-client';
 
-const field = 'w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100';
-const button = 'rounded-md border border-zinc-700 px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-800 disabled:opacity-50';
+const field = 'w-full min-w-0 rounded-md border border-[#354650] bg-zinc-950 px-3 py-2 text-sm text-zinc-100';
+const button = 'rounded-md border border-[#354650] px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-800 disabled:opacity-50';
 function Rows({title,rows,onChange}:{title:string;rows:HttpRequestParameter[];onChange:(rows:HttpRequestParameter[])=>void}) {
   const edit=(i:number,patch:Partial<HttpRequestParameter>)=>onChange(rows.map((r,n)=>n===i?{...r,...patch}:r));
   return <section className="space-y-2"><div className="flex items-center justify-between"><h3 className="text-sm font-semibold">{title}</h3><button type="button" className={button} disabled={rows.length>=100} onClick={()=>onChange([...rows,{key:'',value:'',enabled:true}])}>Add row</button></div>
-    {rows.length===0&&<p className="text-xs text-zinc-500">No rows.</p>}
-    {rows.map((row,i)=><div key={i} className="grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2">
+    {rows.length===0&&<p className="text-xs text-zinc-400">No rows.</p>}
+    {rows.map((row,i)=><div key={i} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto]">
       <input type="checkbox" aria-label={`${title} row ${i+1} enabled`} checked={row.enabled} onChange={e=>edit(i,{enabled:e.target.checked})}/>
       <input aria-label={`${title} row ${i+1} name`} className={field} placeholder="Name" value={row.key} onChange={e=>edit(i,{key:e.target.value})}/>
       <input aria-label={`${title} row ${i+1} value`} className={field} placeholder="Value" value={row.value} onChange={e=>edit(i,{value:e.target.value})}/>
@@ -88,32 +88,32 @@ export function EndpointTestPanel({target,baseUrl,onClose,onSaved}:{target:Endpo
     }catch{if(!abort.signal.aborted)setError(endpointTestError(500));}
     finally{if(active.current===abort){active.current=null;if(!abort.signal.aborted)setBusy(null);}}
   }
-  return <div className="max-w-5xl space-y-5">
+  return <div className="nexus-resource mx-auto max-w-6xl space-y-5">
     <button type="button" className={button} disabled={busy!==null} onClick={onClose}>← Back to endpoints</button>
-    <header><p className="text-xs uppercase tracking-widest text-zinc-500">API Registry / Endpoint testing</p><h1 className="mt-2 text-2xl font-semibold">{target.name}</h1><p className="mt-2 break-all font-mono text-sm text-zinc-400">{target.method} · {baseUrl} · {target.path}</p></header>
+    <header><p className="text-xs uppercase tracking-widest text-zinc-400">API Registry / Endpoint testing</p><h1 className="mt-2 text-2xl font-semibold">{target.name}</h1><p className="mt-2 break-all font-mono text-sm text-zinc-400">{target.method} · {baseUrl} · {target.path}</p></header>
     <p className="text-sm text-zinc-400">Test once using the registered destination. Edits are temporary until saved. Never enter secrets into request defaults; use stored credentials.</p>
     {error&&<p role="alert" className="rounded border border-red-900 p-3 text-sm text-red-300">{error}</p>}
     {notice&&<p role="status" className="text-sm text-emerald-400">{notice}</p>}
-    <fieldset disabled={busy!==null} className="space-y-5 rounded-xl border border-zinc-800 p-4 disabled:opacity-70">
+    <fieldset disabled={busy!==null} className="nexus-resource-surface space-y-5 rounded-xl border p-5 disabled:opacity-70">
       {draft&&<>
-        <section className="space-y-2"><h3 className="text-sm font-semibold">Path parameters</h3>{Object.entries(draft.pathParameters).length===0&&<p className="text-xs text-zinc-500">No path parameters.</p>}{Object.entries(draft.pathParameters).map(([name,value])=><label key={name} className="block space-y-1 text-xs text-zinc-400">{name}<input className={field} value={value} onChange={e=>change({pathParameters:{...draft.pathParameters,[name]:e.target.value}})}/></label>)}</section>
+        <section className="space-y-2"><h3 className="text-sm font-semibold">Path parameters</h3>{Object.entries(draft.pathParameters).length===0&&<p className="text-xs text-zinc-400">No path parameters.</p>}{Object.entries(draft.pathParameters).map(([name,value])=><label key={name} className="block space-y-1 text-xs text-zinc-400">{name}<input className={field} value={value} onChange={e=>change({pathParameters:{...draft.pathParameters,[name]:e.target.value}})}/></label>)}</section>
         <Rows title="Query parameters" rows={draft.queryParameters} onChange={queryParameters=>change({queryParameters})}/>
         <Rows title="Headers" rows={draft.headers} onChange={headers=>change({headers})}/>
         {target.method!=='GET'&&<section className="space-y-2"><label className="flex gap-2 text-sm"><input type="checkbox" checked={draft.hasBody} onChange={e=>change({hasBody:e.target.checked})}/>Send JSON body</label>{draft.hasBody&&<textarea aria-label="JSON body" rows={6} className={`${field} font-mono`} value={draft.bodyText} onChange={e=>change({bodyText:e.target.value})} placeholder='null'/>}</section>}
         <label className="block space-y-1 text-sm">Timeout (ms, 1000–30000)<input className={field} type="number" min={1000} max={30000} step={1} value={draft.timeout} onChange={e=>change({timeout:e.target.value})}/></label>
         <section className="space-y-2"><label className="block space-y-1 text-sm">Authentication (this test only)<select className={field} value={credentialId} onChange={e=>{setCredentialId(e.target.value);setConfirmed(false);setResult(null);}}><option value="">None — public request</option>{credentials.map(r=><option key={r.id} value={r.id}>{r.name} — {credentialKindLabels[r.kind]}</option>)}</select></label><p className="text-xs text-zinc-400">{credentialState==='loading'?'Loading credentials…':credentialState==='unavailable'?'Credential list unavailable. Public requests are still allowed.':credentials.length===0?'No stored credentials match this API origin.':'Only the selected ID is sent; Nexus checks current owner access.'}</p></section>
         {target.method!=='GET'&&<label className="flex items-start gap-2 rounded border border-amber-800 p-3 text-sm text-amber-300"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>I understand this request may modify data on the external service.</label>}
-        <div className="flex flex-wrap gap-2"><button type="button" disabled={(target.method!=='GET'&&!confirmed)||Boolean(credentialId&&credentialState!=='ready')} className="rounded-md bg-white px-4 py-2 text-sm font-semibold text-zinc-950 disabled:opacity-50" onClick={()=>void run('test')}>{busy==='test'?'Sending…':'Send test'}</button><button type="button" className={button} onClick={()=>void run('save')}>Save defaults</button><button type="button" className={button} onClick={reset}>Reset draft</button></div>
+        <div className="flex flex-wrap gap-2"><button type="button" disabled={(target.method!=='GET'&&!confirmed)||Boolean(credentialId&&credentialState!=='ready')} className="rounded-md bg-cyan-200 px-4 py-2 text-sm font-semibold text-cyan-950 disabled:opacity-50" onClick={()=>void run('test')}>{busy==='test'?'Sending…':'Send test'}</button><button type="button" className={button} onClick={()=>void run('save')}>Save defaults</button><button type="button" className={button} onClick={reset}>Reset draft</button></div>
       </>}
       <button type="button" className={button} onClick={()=>void run('clear')}>Clear saved defaults</button>
     </fieldset>
     {busy&&<p role="status" className="text-sm text-zinc-400">{busy==='test'?'Waiting for external response. Leaving this page does not undo remote effects.':'Saving defaults…'}</p>}
-    <section aria-label="Endpoint response" className="space-y-3 rounded-xl border border-zinc-800 p-4"><h2 className="font-semibold">Response</h2>{!result?<p className="text-sm text-zinc-500">No response yet.</p>:<>
-      <div className="flex flex-wrap items-center gap-3 text-sm"><span className={result.status!==null&&result.status<300?'text-emerald-400':'text-amber-300'}>{result.outcome==='HTTP_RESPONSE'?`HTTP ${result.status}`:result.outcome.replaceAll('_',' ')}</span><span className="text-zinc-400">{result.durationMs} ms</span><span className="text-zinc-500">{result.bodyKind}</span></div>
+    <section aria-label="Endpoint response" className="nexus-resource-surface space-y-3 rounded-xl border p-5"><h2 className="font-semibold">Response</h2>{!result?<p className="text-sm text-zinc-400">No response yet.</p>:<>
+      <div className="flex flex-wrap items-center gap-3 text-sm"><span className={result.status!==null&&result.status<300?'text-emerald-400':'text-amber-300'}>{result.outcome==='HTTP_RESPONSE'?`HTTP ${result.status}`:result.outcome.replaceAll('_',' ')}</span><span className="text-zinc-400">{result.durationMs} ms</span><span className="text-zinc-400">{result.bodyKind}</span></div>
       {result.truncated&&<p className="text-sm text-amber-300">Preview truncated to the server limit.</p>}
-      {result.body!==null?<pre className="max-h-96 overflow-auto whitespace-pre-wrap break-all rounded bg-zinc-950 p-3 text-xs">{result.body}</pre>:<p className="text-sm text-zinc-500">{result.bodyKind==='omitted'?'Body omitted for safety or unsupported content.':'No response body available.'}</p>}
+      {result.body!==null?<pre className="max-h-96 overflow-auto whitespace-pre-wrap break-all rounded bg-zinc-950 p-3 text-xs">{result.body}</pre>:<p className="text-sm text-zinc-400">{result.bodyKind==='omitted'?'Body omitted for safety or unsupported content.':'No response body available.'}</p>}
       {target.method!=='GET'&&(result.outcome==='TIMEOUT'||result.outcome==='TRANSPORT_ERROR'||(result.status!==null&&result.status>=400))&&<p role="status" className="text-sm text-amber-300">The external service may have applied the change. Verify before sending another request.</p>}
-      <p className="text-xs text-zinc-500">Response data may be sensitive. It is not saved in workflow history.</p>
+      <p className="text-xs text-zinc-400">Response data may be sensitive. It is not saved in workflow history.</p>
     </>}</section>
   </div>;
 }

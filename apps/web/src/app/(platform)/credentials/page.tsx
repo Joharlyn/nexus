@@ -7,9 +7,9 @@ import { credentialApi } from '@/components/credentials/credential-api';
 import { createInputFromFields, credentialKindLabels, readCredentialList, readCredentialMetadata, secretFromFields } from '@/components/credentials/credential-client';
 
 type Api = { id: string; name: string; baseUrl: string };
-const field = 'w-full rounded-lg border border-zinc-700 bg-black px-3 py-2.5 text-sm focus:border-cyan-500 focus:outline-none disabled:opacity-50';
-const button = 'rounded-lg border border-zinc-700 px-3 py-2 text-sm hover:bg-zinc-900 disabled:opacity-40';
-const primary = 'w-full rounded-lg bg-white px-4 py-3 text-sm font-semibold text-black hover:bg-zinc-200 disabled:opacity-40';
+const field = 'w-full rounded-lg border border-[#354650] bg-[#101820] px-3 py-2.5 text-sm focus:border-cyan-500 focus:outline-none disabled:opacity-50';
+const button = 'rounded-lg border border-[#354650] px-3 py-2 text-sm hover:bg-zinc-900 disabled:opacity-40';
+const primary = 'w-full rounded-lg bg-cyan-200 px-4 py-3 text-sm font-semibold text-cyan-950 hover:bg-cyan-100 disabled:opacity-40';
 function errorText(error: unknown) { return error instanceof Error ? error.message : 'Credential operation failed.'; }
 function readApis(value: unknown): Api[] {
   if (!Array.isArray(value)) throw new Error('Invalid API registry response.');
@@ -63,7 +63,7 @@ function CredentialForm({ apis, replacement, busy, onBusy, onDone, onCancel }: {
     } catch (error) { setError(errorText(error)); }
     finally { body = ''; pending.current = false; onBusy(false); }
   }
-  return <section className="h-fit rounded-2xl border border-zinc-800 bg-zinc-950 p-6">
+  return <section className="h-fit nexus-resource-surface rounded-xl border p-5">
     <h2 className="text-lg font-semibold">{replacement ? 'Replace secret' : 'Create credential'}</h2>
     <p className="mt-2 text-sm text-zinc-400">{replacement ? `Replace the secret for ${replacement.name}. The ID and destination stay unchanged.` : 'Store authentication separately from workflows.'}</p>
     {replacement && <p className="mt-2 break-all font-mono text-xs text-zinc-400">{replacement.origin} · {credentialKindLabels[kind]}</p>}
@@ -77,7 +77,7 @@ function CredentialForm({ apis, replacement, busy, onBusy, onDone, onCancel }: {
         </>}
         <SecretFields key={kind} kind={kind}/>
       </fieldset>
-      <p className="text-xs leading-relaxed text-zinc-500">Secrets are write-only and cannot be revealed after saving. HTTPS is required for authenticated destinations, except the explicitly enabled local test server. Use synthetic credentials during development.</p>
+      <p className="text-xs leading-relaxed text-zinc-400">Secrets are write-only and cannot be revealed after saving. HTTPS is required for authenticated destinations, except the explicitly enabled local test server. Use synthetic credentials during development.</p>
       {error && <p role="alert" className="rounded-lg border border-red-900/60 p-3 text-sm text-red-300">{error} Re-enter the secret to try again.</p>}
       <button className={primary} disabled={busy || (!replacement && !apis.length)} type="submit">{busy ? 'Working…' : replacement ? 'Replace secret' : 'Create credential'}</button>
       {replacement && <button type="button" className={`${button} w-full`} disabled={busy} onClick={onCancel}>Cancel</button>}
@@ -94,6 +94,7 @@ export default function CredentialsPage() {
   const [replacement, setReplacement] = useState<CredentialMetadata | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [filter, setFilter] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
   useEffect(() => {
     const abort = new AbortController();
     void (async () => {
@@ -107,7 +108,7 @@ export default function CredentialsPage() {
     return () => abort.abort();
   }, [refresh]);
   function refreshCredentials() {
-    setNotice(''); setLoading(true); setError(''); setRows([]); setApis([]); setReplacement(null);
+    setNotice(''); setLoading(true); setError(''); setRows([]); setApis([]); setReplacement(null); setCreateOpen(false);
     setRefresh(n => n + 1);
   }
   async function remove(row: CredentialMetadata) {
@@ -122,21 +123,22 @@ export default function CredentialsPage() {
     finally { setBusy(false); }
   }
   const visible = rows.filter(row => !filter || row.apiId === filter);
-  return <div className="max-w-6xl">
-    <header className="mb-10"><p className="mb-3 text-sm font-medium uppercase tracking-[0.25em] text-zinc-500">Workspace security</p><h1 className="text-4xl font-semibold tracking-tight">Credentials</h1><p className="mt-3 text-zinc-400">Manage encrypted authentication for registered APIs. Workspace owners only.</p></header>
+  return <div className="nexus-resource mx-auto max-w-7xl">
+    <header className="mb-7"><p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">Workspace security</p><h1 className="text-3xl font-semibold tracking-tight">Credentials</h1><p className="mt-3 text-zinc-400">Manage encrypted authentication for registered APIs. Workspace owners only.</p></header>
     {error && <p role="alert" className="mb-5 rounded-lg border border-red-900/50 bg-red-950/20 p-4 text-sm text-red-300">{error}</p>}
     {notice && <p role="status" className="mb-5 text-sm text-emerald-300">{notice}</p>}
-    <div className="mb-4 flex items-center justify-between gap-3"><Link href="/apis" className="text-sm text-zinc-400 hover:text-white">API Registry</Link><button type="button" className={button} disabled={busy || loading} onClick={refreshCredentials}>Refresh</button></div>
-    {loading ? <p className="rounded-xl border border-zinc-800 p-6 text-zinc-400">Loading credentials…</p> : <div className="grid gap-8 lg:grid-cols-[380px_minmax(0,1fr)]">
-      {!apis.length ? <section className="rounded-xl border border-zinc-800 p-6 text-sm text-zinc-400">{error ? 'Credential management is unavailable until the list loads successfully.' : 'Register an API before creating a credential.'}</section> : <CredentialForm key={replacement?.id ?? 'create'} apis={apis} replacement={replacement} busy={busy} onBusy={setBusy} onCancel={() => setReplacement(null)} onDone={row => { setRows(current => [row, ...current.filter(item => item.id !== row.id)]); setNotice(replacement ? 'Secret replaced.' : 'Credential created.'); setReplacement(null); setError(''); }}/>}
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><Link href="/apis" className="text-sm text-zinc-400 hover:text-white">API Registry</Link><button type="button" className={button} disabled={busy || loading} onClick={refreshCredentials}>Refresh</button><button type="button" className="rounded-lg bg-cyan-200 px-4 py-2.5 text-sm font-semibold text-cyan-950 hover:bg-cyan-100 disabled:opacity-50" disabled={busy || loading || !apis.length || Boolean(replacement)} aria-expanded={createOpen} onClick={() => setCreateOpen(value => !value)}>{createOpen ? 'Close form' : '+ Create credential'}</button></div>
+    {loading ? <p className="rounded-xl border border-[#293740] p-6 text-zinc-400">Loading credentials…</p> : <div className={createOpen || replacement ? "grid gap-5 lg:grid-cols-[minmax(270px,340px)_minmax(0,1fr)]" : "space-y-5"}>
+      {!apis.length ? <section className="rounded-xl border border-[#293740] p-6 text-sm text-zinc-400">{error ? 'Credential management is unavailable until the list loads successfully.' : 'Register an API before creating a credential.'}</section> : (createOpen || replacement) ? <CredentialForm key={replacement?.id ?? 'create'} apis={apis} replacement={replacement} busy={busy} onBusy={setBusy} onCancel={() => setReplacement(null)} onDone={row => { setRows(current => [row, ...current.filter(item => item.id !== row.id)]); setNotice(replacement ? 'Secret replaced.' : 'Credential created.'); setReplacement(null); setCreateOpen(false); setError(''); }}/> : null}
       <section className="space-y-4 min-w-0">
+        <div className="nexus-resource-surface rounded-xl border p-4 text-sm text-zinc-300"><span className="mr-2 text-cyan-200" aria-hidden="true">◇</span> Secrets remain write-only. Manage access without exposing saved values.</div>
         <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">Stored credentials ({visible.length})</h2><select aria-label="Filter credentials by API" className={`${field} max-w-56`} value={filter} onChange={e => setFilter(e.target.value)}><option value="">All APIs</option>{apis.map(api => <option key={api.id} value={api.id}>{api.name}</option>)}</select></div>
-        {!visible.length && <p className="rounded-xl border border-dashed border-zinc-800 p-6 text-sm text-zinc-400">{error ? 'No credential list available.' : 'No credentials to display.'}</p>}
-        {visible.map(row => <article key={row.id} className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950 p-5">
-          <div className="flex flex-wrap items-start justify-between gap-2"><h3 className="break-all text-lg font-semibold">{row.name}</h3><span className="rounded border border-zinc-700 px-2 py-1 text-xs text-zinc-400">{credentialKindLabels[row.kind]}</span></div>
+        {!visible.length && <p className="rounded-xl border border-dashed border-[#293740] p-6 text-sm text-zinc-400">{error ? 'No credential list available.' : 'No credentials to display.'}</p>}
+        {visible.map(row => <article key={row.id} className="space-y-3 nexus-resource-surface rounded-xl border p-5">
+          <div className="flex flex-wrap items-start justify-between gap-2"><h3 className="break-all text-lg font-semibold">{row.name}</h3><span className="rounded border border-[#354650] px-2 py-1 text-xs text-zinc-400">{credentialKindLabels[row.kind]}</span></div>
           <p className="text-sm text-zinc-300">{apis.find(api => api.id === row.apiId)?.name ?? 'Registered API'}</p><p className="break-all font-mono text-xs text-zinc-400">{row.origin}</p>
-          <p className="text-xs text-zinc-500">Updated {new Date(row.updatedAt).toLocaleString()} · Secret hidden</p>
-          <div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={busy} onClick={() => { setReplacement(row); setNotice(''); }}>Replace secret</button><button type="button" className={`${button} text-red-300`} disabled={busy} onClick={() => void remove(row)}>Delete</button></div>
+          <p className="text-xs text-zinc-400">Updated {new Date(row.updatedAt).toLocaleString()} · Secret hidden</p>
+          <div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={busy} onClick={() => { setCreateOpen(false); setReplacement(row); setNotice(''); }}>Replace secret</button><button type="button" className={`${button} text-red-300`} disabled={busy} onClick={() => void remove(row)}>Delete</button></div>
         </article>)}
       </section>
     </div>}
