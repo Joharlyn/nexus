@@ -1,3 +1,49 @@
+# Nexus Technical Roadmap — current plan
+
+Updated 2026-12-07 after 5.4.5 joint functional regression on `2d9fbd6`. This active plan supersedes the historical roadmap reproduced below; the old phase numbering is retained solely as original planning evidence. Dates are evidence dates, not deadlines. See FUNCTIONAL_SCOPE_VALIDATION.md, ACADEMIC_TRACEABILITY.md and SESSION_HANDOFF.md.
+
+## Completed engineering milestones
+
+| Phase | Status / evidence |
+|---|---|
+| 1 — Foundations | Implemented; clean-checkout setup still to verify in 5.5.3 |
+| 2 — Workflow and execution foundation | Implemented; prior deliverables |
+| 3 — Advanced orchestration | Implemented; conditions, retries and credentials |
+| 4 — Analytics and observability | Published 76587ae |
+| 5.1 — Technical audit | Published 49bbcf3 |
+| 5.2 — Execution reliability | Published d9a4ff5 |
+| 5.3 — Security | Published 38f22ab |
+| 5.4.1 — Endpoint configuration and testing | Published 2e75218 |
+| 5.4.2 — Registration UI | Published e8c3f39 |
+| 5.4.3 — Workflow version lifecycle | Published aabcaea |
+| 5.4.4 — Workspace and account settings | Published 2d9fbd6 |
+| 5.4.5 — Functional scope validation | 946/946 joint tests, six builds, academic review and integrity passed; documentation checkpoint publication pending |
+
+## 5.5 — Code Quality (next)
+
+- 5.5.1 Linting & Static Analysis: capture current API and web diagnostics; classify and fix genuine issues without blanket suppression; preserve behavior.
+- 5.5.2 Maintainability & Dependency Review: targeted duplication and type hygiene, dependency audits, review outstanding dev-only advisories and lockfiles; no indiscriminate major upgrades.
+- 5.5.3 Monorepo Scripts & Reproducibility: shared build/test commands, generated-client and package build ordering, isolated fixtures, clean-checkout validation. Verify whether web lockfile is redundant before removing; preserve Prisma migration lock. Address setup docs and line ending policy deliberately.
+- 5.5.4 OpenAPI Documentation: document actual Nexus HTTP API/auth/errors and payloads; protect or disable interactive docs in production as appropriate. Not external API import.
+- 5.5.5 Continuous Integration: GitHub Actions with pinned tools, isolated services, deterministic local tests, build and lint; external diagnostics separate, no real secrets.
+- 5.5.6 Final Technical Regression: rerun full applicable test baseline and coverage, review dependency/security evidence, repository and data integrity.
+
+## 5.6 — Technical Checkpoint
+
+Consolidate stable code, documentation, outstanding risks and evidence before visual redesign. Do not treat this as production release.
+
+## 6 — UI/UX (planned)
+
+Visual identity/design system; application shell and navigation; authentication and onboarding; dashboard/analytics; API Registry and Credentials; workflow editor and version management; executions and observability; account and workspace settings; responsive design and accessibility. Preserve all functional and permission contracts. Include user-reported persistent account menu and Sign out independent of page scrolling; keyboard/focus access and mobile layout. Address Settings validation/button states and stale notices, workflow publication feedback and read-only inspector, conflict recovery, endpoint JSON preview and other recorded UX backlog. Exact design subject to review.
+
+## 7 — QA & Release (planned)
+
+Playwright browser E2E of core flows and negative authorization cases; replace or explicitly scope starter API E2E; performance/scalability measurements; production security review (TLS/reverse proxy, egress, resource/rate limits, credential provisioning, revocation limitations, logs); user acceptance/usability with target users; application Dockerfiles and deployable Compose configuration; deployment verification; technical and user manuals; backup/restore rehearsal; final release/demo. No production readiness assertion before evidence. Track full institutional guide, advisor rubric, research instruments/results and thesis in parallel throughout phases, not only at release.
+
+---
+
+# Historical roadmap (original planning snapshot, not current status)
+
 # Nexus Technical Roadmap
 
 This document describes the planned technical evolution of **Nexus** throughout the development of the final project.
