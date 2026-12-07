@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { endBrowserSession } from '@/components/session-request';
 
 const navigation = [
@@ -37,6 +37,7 @@ export function Sidebar() {
   const summary = useRef<HTMLElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  useEffect(() => { if (menu.current) menu.current.open = false; }, [pathname]);
 
   async function handleSignOut() {
     if (pending.current) return;
@@ -56,7 +57,7 @@ export function Sidebar() {
 
   return (
     <aside className="sticky top-0 z-40 flex w-full shrink-0 flex-wrap items-center gap-3 border-b border-zinc-800 bg-zinc-950 px-4 py-3 lg:h-dvh lg:w-64 lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-6 lg:border-r lg:border-b-0 lg:px-4 lg:py-6">
-      <Link href="/dashboard" className="flex min-w-0 items-center gap-3 rounded-lg lg:px-2" aria-label="Nexus dashboard">
+      <Link href="/dashboard" onClick={() => { if (menu.current) menu.current.open = false; }} className="flex min-w-0 items-center gap-3 rounded-lg lg:px-2" aria-label="Nexus dashboard">
         <svg aria-hidden="true" viewBox="0 0 40 40" className="size-9 shrink-0" fill="none">
           <rect width="40" height="40" rx="11" fill="#164e63" />
           <path d="M11 29V11l18 18V11M11 11l18 0M11 29h18" stroke="#a5f3fc" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
@@ -67,7 +68,7 @@ export function Sidebar() {
         <p className="hidden px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-500 lg:block">Workspace</p>
         {navigation.map((item) => {
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-          return <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined} className={`flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg border px-3 py-2.5 text-sm transition-colors ${active ? 'border-cyan-800/70 bg-cyan-950/60 font-medium text-cyan-200' : 'border-transparent text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100'}`}><Icon name={item.icon} /><span>{item.name}</span></Link>;
+          return <Link key={item.href} href={item.href} onClick={() => { if (menu.current) menu.current.open = false; }} aria-current={active ? 'page' : undefined} className={`flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg border px-3 py-2.5 text-sm transition-colors ${active ? 'border-cyan-800/70 bg-cyan-950/60 font-medium text-cyan-200' : 'border-transparent text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100'}`}><Icon name={item.icon} /><span>{item.name}</span></Link>;
         })}
       </nav>
       <details ref={menu} onKeyDown={event => { if (event.key === 'Escape' && menu.current?.open) { menu.current.open = false; summary.current?.focus(); } }} className="relative ml-auto min-w-0 lg:ml-0 lg:border-t lg:border-zinc-800 lg:pt-4">

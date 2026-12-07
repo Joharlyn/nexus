@@ -2,12 +2,12 @@ import Link from 'next/link';
 import { ACTIVITY_STATES, formatDuration, formatRate, formatUtc } from './analytics-client';
 import type { AnalyticsSummary } from './analytics-client';
 
-const panel = 'min-w-0 rounded-2xl border border-zinc-800 bg-zinc-950 p-5 sm:p-6';
+const panel = 'min-w-0 rounded-xl border border-zinc-800 bg-zinc-950 p-4 sm:p-5';
 const labels = { completed:'Completed', failed:'Failed', running:'Running', pending:'Pending' };
 const colors = { completed:'bg-emerald-400', failed:'bg-red-400', running:'bg-blue-400', pending:'bg-amber-400' };
 const number = (value: number) => value.toLocaleString('en-US');
 function Metric({label,value,detail}: {label:string;value:string|number;detail:string}) {
-  return <section className={panel}><h3 className="text-sm text-zinc-400">{label}</h3><p className="mt-3 text-3xl font-semibold tabular-nums">{typeof value==='number'?number(value):value}</p><p className="mt-2 text-xs leading-relaxed text-zinc-400">{detail}</p></section>;
+  return <section className={panel}><h3 className="text-sm text-zinc-400">{label}</h3><p className="mt-2 text-[28px] leading-tight font-semibold tracking-tight tabular-nums">{typeof value==='number'?number(value):value}</p><p className="mt-1.5 text-xs leading-relaxed text-zinc-400">{detail}</p></section>;
 }
 function Activity({summary}:{summary:AnalyticsSummary}) {
   const days=summary.dailyActivity;
@@ -22,14 +22,15 @@ function Activity({summary}:{summary:AnalyticsSummary}) {
     <div className="mt-6 flex gap-2" aria-hidden="true">
       <div className="flex h-44 shrink-0 flex-col justify-between text-right text-xs tabular-nums text-zinc-400"><span>{number(max)}</span><span>{number(max/2)}</span><span>0</span></div>
       <div className="min-w-0 flex-1 overflow-x-auto pb-2">
-        <div className="relative" style={{minWidth:days.length*(days.length<=7?52:32)}}>
+        <div className="relative" style={{minWidth:days.length*(days.length<=7?40:8)}}>
           <div className="pointer-events-none absolute inset-x-0 top-0 h-44 border-y border-zinc-800"><div className="absolute inset-x-0 top-1/2 border-t border-dashed border-zinc-800"/></div>
-          <div className="relative grid gap-1" style={{gridTemplateColumns:`repeat(${days.length}, minmax(0,1fr))`}}>
-            {days.map((day,index)=><div key={day.day} className="min-w-0 text-center" title={`${day.day} UTC: ${day.total} total; ${ACTIVITY_STATES.map(k=>`${day[k]} ${labels[k]}`).join(', ')}`}>
-              <div className="flex h-44 flex-col-reverse justify-start overflow-hidden rounded-sm">{ACTIVITY_STATES.map(k=><div key={k} className={`w-full ${colors[k]}`} style={{height:`${day[k]/max*100}%`}}/>)}</div>
-              <span className="mt-2 block whitespace-nowrap text-[10px] text-zinc-400">{index===0 || index===days.length-1 || days.length<=7 || index%(days.length===30?5:10)===0 ? day.day.slice(5) : '·'}</span>
+          <div className="relative grid gap-px" style={{gridTemplateColumns:`repeat(${days.length}, minmax(0,1fr))`}}>
+            {days.map(day=><div key={day.day} className="min-w-0 text-center" title={`${day.day} UTC: ${day.total} total; ${ACTIVITY_STATES.map(k=>`${day[k]} ${labels[k]}`).join(', ')}`}>
+              <div className="mx-auto flex h-44 w-full max-w-12 flex-col-reverse justify-start overflow-hidden rounded-t-sm">{ACTIVITY_STATES.map(k=><div key={k} className={`w-full ${colors[k]}`} style={{height:`${day[k]/max*100}%`}}/>)}</div>
+
             </div>)}
           </div>
+          <div className="mt-2 grid text-[10px] tabular-nums text-zinc-400" style={{gridTemplateColumns:`repeat(${days.length}, minmax(0,1fr))`}}>{days.map((day,i)=>(i===0||i===days.length-1||days.length<=7||(i<days.length-5&&i%(days.length===30?7:22)===0))?<span key={day.day} className={`whitespace-nowrap ${i===0?'justify-self-start':i===days.length-1?'justify-self-end':'justify-self-center'}`} style={{gridColumn:i+1}}>{day.day.slice(5)}</span>:null)}</div>
         </div>
       </div>
     </div>
@@ -45,10 +46,10 @@ function WorkflowList({title,description,items,failing=false}:{title:string;desc
 export function AnalyticsDashboard({summary}:{summary:AnalyticsSummary}) {
   const e=summary.executions, r=summary.retry;
   const observed=(value:number)=>r.recordedSteps===0?'—':number(value);
-  return <div className="space-y-6">
-    <section aria-labelledby="inventory-heading"><h2 id="inventory-heading" className="mb-3 text-lg font-semibold">Workspace inventory</h2><div className="grid gap-3 sm:grid-cols-2"><Metric label="Registered APIs" value={summary.inventory.apis} detail="Current inventory · independent of period"/><Metric label="Workflows" value={summary.inventory.workflows} detail="Current inventory · independent of period"/></div></section>
+  return <div className="space-y-5">
     <section aria-labelledby="runs-heading"><h2 id="runs-heading" className="mb-3 text-lg font-semibold">Execution performance</h2><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Total executions" value={e.total} detail={`${number(e.completed)} completed · ${number(e.failed)} failed`}/><Metric label="Success rate" value={formatRate(e.successRatePct)} detail={`${number(e.finished)} terminal runs · excludes pending and running`}/><Metric label="Average duration" value={formatDuration(e.averageDurationMs)} detail={`${number(e.durationSampleCount)} measured terminal runs · includes failures`}/><Metric label="Active executions" value={e.running+e.pending} detail={`${number(e.running)} running · ${number(e.pending)} pending`}/></div></section>
     <Activity summary={summary}/>
+    <section aria-labelledby="inventory-heading"><h2 id="inventory-heading" className="mb-3 text-lg font-semibold">Workspace inventory</h2><div className="grid gap-3 sm:grid-cols-2"><Metric label="Registered APIs" value={summary.inventory.apis} detail="Current inventory · independent of period"/><Metric label="Workflows" value={summary.inventory.workflows} detail="Current inventory · independent of period"/></div></section>
     <section aria-labelledby="retry-heading"><h2 id="retry-heading" className="text-lg font-semibold">HTTP retries & recovery</h2><p className="mb-3 mt-1 text-sm text-zinc-400">Observed completed attempts only. Missing histories are not zero requests.</p><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Recorded attempts" value={observed(r.attempts)} detail="Completed attempts in valid histories"/><Metric label="Retries" value={observed(r.retries)} detail={`${observed(r.retriedSteps)} steps with multiple attempts`}/><Metric label="Recovered steps" value={observed(r.recoveredSteps)} detail="Successful step after at least one retry"/><Metric label="History coverage" value={formatRate(r.coveragePct)} detail={`${number(r.recordedSteps)} of ${number(r.eligibleSteps)} eligible HTTP steps`}/></div>
       <div className={`${panel} mt-3`}><h3 className="text-sm font-semibold">History quality & outcomes</h3><p className="mt-2 text-sm text-zinc-400">{r.eligibleSteps===0?'No eligible HTTP steps in this period.':r.recordedSteps===0?'No valid attempt histories available.':r.coveragePct===100?'All eligible steps have valid recorded histories. Open histories may be incomplete.':'Partial coverage: these metrics exclude unavailable and invalid histories.'}</p>
       <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">{[{label:'Unavailable histories',value:number(r.unavailableSteps)},{label:'Invalid histories',value:number(r.invalidSteps)},{label:'Failed after retry',value:observed(r.failedStepsWithRetries)},{label:'Terminal failures',value:observed(r.terminalFailureSteps)},{label:'Open histories',value:observed(r.openHistorySteps)}].map(item=><div key={item.label}><dt className="text-xs text-zinc-400">{item.label}</dt><dd className="mt-1 text-xl font-medium tabular-nums">{item.value}</dd></div>)}</dl><p className="mt-4 text-xs text-zinc-400">An open history ends with a scheduled retry; that retry is not counted until completed. Recovery is observed, not proof of causality.</p></div>

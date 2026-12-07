@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { AuthRouteLink } from '@/components/auth/auth-route-link';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { createBrowserSession, clearLegacySession, SignInRateLimitError } from '@/components/session-request';
 
@@ -37,14 +37,13 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-black px-6 text-white">
-      <div className="w-full max-w-md">
-        <div className="mb-10">
-          <p className="mb-3 text-sm font-medium uppercase tracking-[0.3em] text-zinc-500">
-            Nexus
+    <>
+        <div className="mb-8">
+          <p className="nexus-auth-eyebrow">
+            YOUR WORKSPACE
           </p>
 
-          <h1 className="text-4xl font-semibold tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight">
             Welcome back
           </h1>
 
@@ -55,7 +54,7 @@ export default function LoginPage() {
 
         <form
           onSubmit={handleSubmit}
-          className="space-y-5 rounded-2xl border border-zinc-800 bg-zinc-950 p-7"
+          className="space-y-5" aria-busy={isLoading}
         >
           <div>
             <label
@@ -66,14 +65,14 @@ export default function LoginPage() {
             </label>
 
             <input
-              id="email"
+              id="email" name="email"
               type="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               required
               autoComplete="email"
               placeholder="you@example.com"
-              className="w-full rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none transition placeholder:text-zinc-600 focus:border-zinc-600"
+              className="nexus-auth-input"
             />
           </div>
 
@@ -86,19 +85,19 @@ export default function LoginPage() {
             </label>
 
             <input
-              id="password"
+              id="password" name="password"
               type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               required
               autoComplete="current-password"
               placeholder="Enter your password"
-              className="w-full rounded-lg border border-zinc-800 bg-black px-4 py-3 text-sm outline-none transition placeholder:text-zinc-600 focus:border-zinc-600"
+              className="nexus-auth-input"
             />
           </div>
 
           {error && (
-            <p className="rounded-lg border border-red-900/50 bg-red-950/30 px-4 py-3 text-sm text-red-300">
+            <p role="alert" className="rounded-lg border border-red-900/50 bg-red-950/30 px-4 py-3 text-sm text-red-300">
               {error}
             </p>
           )}
@@ -106,20 +105,19 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full rounded-lg bg-white px-4 py-3 text-sm font-medium text-black transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-60"
+            className="nexus-auth-submit"
           >
             {isLoading ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
 
         <p className="mt-6 text-center text-sm text-zinc-400">
-          New to Nexus? <Link href="/register" className="font-medium text-white underline underline-offset-4">Create an account</Link>
+          New to Nexus? <AuthRouteLink href="/register" className="font-medium text-cyan-200 underline underline-offset-4">Create an account</AuthRouteLink>
         </p>
 
-        <p className="mt-6 text-center text-xs text-zinc-600">
+        <p className="mt-6 text-center text-xs text-zinc-400">
           Nexus API Integration & Workflow Orchestration Platform
         </p>
-      </div>
-    </main>
+    </>
   );
 }
