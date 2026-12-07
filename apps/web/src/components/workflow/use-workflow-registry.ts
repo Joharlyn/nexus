@@ -1,6 +1,7 @@
 'use client';
 
 import { sessionFetch } from '@/components/session-request';
+import { getWorkflowResponseError } from '@/components/workflow/workflow-response-error';
 
 import {
   useCallback,
@@ -17,27 +18,6 @@ type UseWorkflowRegistryOptions = {
   selectedApiId: string;
   onUnauthorized: () => void;
 };
-
-async function getResponseError(
-  response: Response,
-  fallback: string,
-) {
-  try {
-    const body = await response.json();
-
-    if (typeof body?.message === 'string') {
-      return body.message;
-    }
-
-    if (Array.isArray(body?.message)) {
-      return body.message.join(' ');
-    }
-  } catch {
-    // Use fallback when the API does not return JSON.
-  }
-
-  return fallback;
-}
 
 export function useWorkflowRegistry({
   selectedApiId,
@@ -87,7 +67,7 @@ export function useWorkflowRegistry({
 
         if (!response.ok) {
           throw new Error(
-            await getResponseError(
+            await getWorkflowResponseError(
               response,
               'Unable to load APIs.',
             ),
@@ -135,7 +115,7 @@ export function useWorkflowRegistry({
 
         if (!response.ok) {
           throw new Error(
-            await getResponseError(
+            await getWorkflowResponseError(
               response,
               'Unable to load endpoints.',
             ),

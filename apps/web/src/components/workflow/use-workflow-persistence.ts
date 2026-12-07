@@ -1,6 +1,7 @@
 'use client';
 
 import { sessionFetch } from '@/components/session-request';
+import { getWorkflowResponseError } from '@/components/workflow/workflow-response-error';
 
 import type {
   Dispatch,
@@ -35,27 +36,6 @@ type UseWorkflowPersistenceOptions = {
     nodeId: string,
   ) => void;
 };
-
-async function getResponseError(
-  response: Response,
-  fallback: string,
-) {
-  try {
-    const body = await response.json();
-
-    if (typeof body?.message === 'string') {
-      return body.message;
-    }
-
-    if (Array.isArray(body?.message)) {
-      return body.message.join(' ');
-    }
-  } catch {
-    // Use fallback when the API does not return JSON.
-  }
-
-  return fallback;
-}
 
 export function useWorkflowPersistence({
   workflowId,
@@ -198,7 +178,7 @@ export function useWorkflowPersistence({
 
         if (!response.ok) {
           throw new Error(
-            await getResponseError(
+            await getWorkflowResponseError(
               response,
               'Unable to save workflow.',
             ),

@@ -1,6 +1,7 @@
 'use client';
 
 import { sessionFetch } from '@/components/session-request';
+import { getWorkflowResponseError } from '@/components/workflow/workflow-response-error';
 
 import Link from 'next/link';
 import {
@@ -42,28 +43,6 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 
-async function getResponseError(
-  response: Response,
-  fallback: string,
-) {
-  try {
-    const body = await response.json();
-
-    if (typeof body?.message === 'string') {
-      return body.message;
-    }
-
-    if (Array.isArray(body?.message)) {
-      return body.message.join(' ');
-    }
-  } catch {
-    // Keep the fallback message when the response
-    // does not contain a JSON error body.
-  }
-
-  return fallback;
-}
-
 export default function WorkflowsPage() {
   const router = useRouter();
 
@@ -91,7 +70,7 @@ export default function WorkflowsPage() {
 
         if (!response.ok) {
           throw new Error(
-            await getResponseError(
+            await getWorkflowResponseError(
               response,
               'Unable to load workflows.',
             ),
@@ -148,7 +127,7 @@ export default function WorkflowsPage() {
 
       if (!response.ok) {
         throw new Error(
-          await getResponseError(
+          await getWorkflowResponseError(
             response,
             'Unable to create workflow.',
           ),

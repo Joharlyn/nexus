@@ -1,6 +1,7 @@
 'use client';
 
 import { sessionFetch } from '@/components/session-request';
+import { getWorkflowResponseError } from '@/components/workflow/workflow-response-error';
 
 import { useCallback, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -10,17 +11,6 @@ type UseWorkflowExecutionOptions = {
   versionId: string;
   onUnauthorized: () => void;
 };
-
-async function getResponseError(response: Response): Promise<string> {
-  try {
-    const body = await response.json();
-    if (typeof body?.message === 'string') return body.message;
-    if (Array.isArray(body?.message)) return body.message.join(' ');
-  } catch {
-    // The server may return a non-JSON error response.
-  }
-  return `Unable to create execution (HTTP ${response.status}).`;
-}
 
 export function useWorkflowExecution({
   workflowId,
@@ -65,7 +55,10 @@ export function useWorkflowExecution({
       }
 
       if (!response.ok) {
-        const message = await getResponseError(response);
+        const message = await getWorkflowResponseError(
+          response,
+          `Unable to create execution (HTTP ${response.status}).`,
+        );
         throw new Error(
           response.status >= 500
             ? `${message} Check Executions before trying again.`

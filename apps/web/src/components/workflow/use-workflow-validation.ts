@@ -1,6 +1,7 @@
 'use client';
 
 import { sessionFetch } from '@/components/session-request';
+import { getWorkflowResponseError } from '@/components/workflow/workflow-response-error';
 
 import type {
   Edge,
@@ -39,27 +40,6 @@ type UseWorkflowValidationOptions = {
   edges: Edge[];
   onUnauthorized: () => void;
 };
-
-async function getResponseError(
-  response: Response,
-  fallback: string,
-) {
-  try {
-    const body = await response.json();
-
-    if (typeof body?.message === 'string') {
-      return body.message;
-    }
-
-    if (Array.isArray(body?.message)) {
-      return body.message.join(' ');
-    }
-  } catch {
-    // Use fallback.
-  }
-
-  return fallback;
-}
 
 export function useWorkflowValidation({
   workflowId,
@@ -147,7 +127,7 @@ export function useWorkflowValidation({
 
         if (!response.ok) {
           throw new Error(
-            await getResponseError(
+            await getWorkflowResponseError(
               response,
               'Unable to validate workflow.',
             ),
