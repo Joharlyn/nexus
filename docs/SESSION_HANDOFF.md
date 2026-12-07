@@ -1,5 +1,9 @@
 # Nexus — Session handoff
 
+## Latest checkpoint — Phase 5.5.2 (2026-12-07)
+
+TypeScript consolidation implementation commit `443f45cedd3ca8a9be2c3462a8de41e4b3e64109`; Node Types alignment `ff2c3048b26751e8f6676c7ccbacf1c84af66077`. All six builds and 951 component tests passed; API coverage unchanged, both dependency audits zero known advisories, API/web lint clean. See MAINTAINABILITY_VALIDATION.md. This supersedes older pending publication statements below through 5.5.1. Next: 5.5.3 Monorepo Scripts & Reproducibility; then 5.5.4 OpenAPI, 5.5.5 CI, 5.5.6 full regression, 5.6 technical checkpoint, Phase 6 UI/UX and Phase 7 QA & Release. Keep academic deliverables parallel. The 16 independent cases have not been rerun under the new toolchain. Confirm documentation commit and actual HEAD at next session.
+
 ## Current checkpoint — Phase 5.3 local regression passed; Git checkpoint pending
 
 Updated 2026-12-03. Last confirmed published HEAD `d9a4ff5` on `main` (Phase 5.2 Execution Reliability), clean working tree and push confirmed by operator. Verify actual `git status` and `git log -1 --oneline` at next session. Do not infer a new hash. See OBSERVABILITY_ANALYTICS_VALIDATION.md and DEPENDENCY_SECURITY_VALIDATION.md for detailed evidence and limitations.

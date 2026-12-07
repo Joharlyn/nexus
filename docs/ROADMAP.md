@@ -1,6 +1,6 @@
 # Nexus Technical Roadmap — current plan
 
-Updated 2026-12-07 after 5.5.1 lint/static validation, based on `6ac9800`. This active plan supersedes the historical roadmap reproduced below; the old phase numbering is retained solely as original planning evidence. Dates are evidence dates, not deadlines. See FUNCTIONAL_SCOPE_VALIDATION.md, ACADEMIC_TRACEABILITY.md and SESSION_HANDOFF.md.
+Updated 2026-12-07 after Phase 5.5.2 component validation. See MAINTAINABILITY_VALIDATION.md. This active plan supersedes the historical roadmap reproduced below; the old phase numbering is retained solely as original planning evidence. Dates are evidence dates, not deadlines. See FUNCTIONAL_SCOPE_VALIDATION.md, ACADEMIC_TRACEABILITY.md and SESSION_HANDOFF.md.
 
 ## Completed engineering milestones
 
@@ -21,8 +21,8 @@ Updated 2026-12-07 after 5.5.1 lint/static validation, based on `6ac9800`. This 
 
 ## 5.5 — Code Quality (in progress)
 
-- 5.5.1 Linting & Static Analysis: API/web 47 findings resolved, zero lint errors/warnings, 447/447 rerun, targeted browser smoke and SQL integrity verified; checkpoint publication pending. See CODE_QUALITY_VALIDATION.md; remaining 30/90-day filter browser evidence tracked in 5.5.6.
-- 5.5.2 Maintainability & Dependency Review: targeted duplication and type hygiene, dependency audits, review outstanding dev-only advisories and lockfiles; no indiscriminate major upgrades.
+- 5.5.1 Linting & Static Analysis: API/web 47 findings resolved, zero lint errors/warnings, 447/447 rerun, targeted browser smoke and SQL integrity verified; published `69f0013`. See CODE_QUALITY_VALIDATION.md; remaining 30/90-day filter browser evidence tracked in 5.5.6.
+- 5.5.2 Maintainability & Dependency Review: implementation and targeted validation complete; 951/951 component tests, six builds, zero known advisories in both audits, zero API/web lint findings; documentation checkpoint prepared. See MAINTAINABILITY_VALIDATION.md. Full 967-case reference regression remains for 5.5.6.
 - 5.5.3 Monorepo Scripts & Reproducibility: shared build/test commands, generated-client and package build ordering, isolated fixtures, clean-checkout validation. Verify whether web lockfile is redundant before removing; preserve Prisma migration lock. Address setup docs, isolated credential key provisioning and line ending policy deliberately.
 - 5.5.4 OpenAPI Documentation: document actual Nexus HTTP API/auth/errors and payloads; protect or disable interactive docs in production as appropriate. Not external API import.
 - 5.5.5 Continuous Integration: GitHub Actions with pinned tools, isolated services, deterministic local tests, build and lint; external diagnostics separate, no real secrets.
