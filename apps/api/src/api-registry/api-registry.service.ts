@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 
 import { PrismaService } from '../prisma/prisma.service';
+import { requireWorkspaceMembership } from '../workspace/workspace-membership';
 import { CreateApiDto } from './dto/create-api.dto';
 import { UpdateApiDto } from './dto/update-api.dto';
 
@@ -13,7 +14,7 @@ export class ApiRegistryService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(userId: string, dto: CreateApiDto) {
-    const membership = await this.getMembership(userId);
+    const membership = await requireWorkspaceMembership(this.prisma, userId);
 
     return this.prisma.api.create({
       data: {
@@ -36,7 +37,7 @@ export class ApiRegistryService {
   }
 
   async findAll(userId: string) {
-    const membership = await this.getMembership(userId);
+    const membership = await requireWorkspaceMembership(this.prisma, userId);
 
     return this.prisma.api.findMany({
       where: {
@@ -57,7 +58,7 @@ export class ApiRegistryService {
   }
 
   async findOne(userId: string, apiId: string) {
-    const membership = await this.getMembership(userId);
+    const membership = await requireWorkspaceMembership(this.prisma, userId);
 
     const api = await this.prisma.api.findFirst({
       where: {
@@ -86,7 +87,7 @@ export class ApiRegistryService {
     apiId: string,
     dto: UpdateApiDto,
   ) {
-    const membership = await this.getMembership(userId);
+    const membership = await requireWorkspaceMembership(this.prisma, userId);
     if (dto.baseUrl !== undefined && membership.role !== 'OWNER') {
       throw new ForbiddenException('Workspace owner access is required to change the API destination.');
     }
@@ -135,7 +136,7 @@ export class ApiRegistryService {
   }
 
   async remove(userId: string, apiId: string) {
-    const membership = await this.getMembership(userId);
+    const membership = await requireWorkspaceMembership(this.prisma, userId);
     // API deletion cascades to credentials. A MEMBER cannot indirectly revoke them.
     if (membership.role !== 'OWNER') {
       throw new ForbiddenException('Workspace owner access is required to delete an API.');
@@ -165,25 +166,5 @@ export class ApiRegistryService {
     return {
       message: 'API deleted successfully.',
     };
-  }
-
-  private async getMembership(userId: string) {
-    const membership = await this.prisma.workspaceMember.findFirst({
-      where: {
-        userId,
-      },
-      select: {
-        workspaceId: true,
-        role: true,
-      },
-    });
-
-    if (!membership) {
-      throw new ForbiddenException(
-        'The authenticated user does not belong to a workspace.',
-      );
-    }
-
-    return membership;
   }
 }

@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -21,6 +20,7 @@ import {
 } from '@nexus/execution-engine';
 import { assertWorkflowCredentialAccess } from '../credentials/credential-workflow-access';
 import { PrismaService } from '../prisma/prisma.service';
+import { requireWorkspaceMembership } from '../workspace/workspace-membership';
 import { PublishWorkflowVersionDto } from './dto/publish-workflow-version.dto';
 import { CreateWorkflowDraftDto } from './dto/create-workflow-draft.dto';
 import { CreateWorkflowDto } from './dto/create-workflow.dto';
@@ -104,7 +104,7 @@ export class WorkflowService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(userId: string, dto: CreateWorkflowDto) {
-    const membership = await this.getMembership(userId);
+    const membership = await requireWorkspaceMembership(this.prisma, userId);
 
     return this.prisma.workflow.create({
       data: {
@@ -153,7 +153,7 @@ export class WorkflowService {
   }
 
   async findAll(userId: string) {
-    const membership = await this.getMembership(userId);
+    const membership = await requireWorkspaceMembership(this.prisma, userId);
 
     return this.prisma.workflow.findMany({
       where: {
@@ -196,7 +196,7 @@ export class WorkflowService {
   }
 
   async findOne(userId: string, workflowId: string) {
-    const membership = await this.getMembership(userId);
+    const membership = await requireWorkspaceMembership(this.prisma, userId);
 
     const workflow = await this.prisma.workflow.findFirst({
       where: {
@@ -242,7 +242,7 @@ export class WorkflowService {
     versionId: string,
     dto: UpdateWorkflowDefinitionDto,
   ) {
-    const membership = await this.getMembership(userId);
+    const membership = await requireWorkspaceMembership(this.prisma, userId);
 
     const workflow = await this.prisma.workflow.findFirst({
       where: {
@@ -295,7 +295,7 @@ export class WorkflowService {
     versionId: string,
     dto: SaveWorkflowDefinitionDto,
   ) {
-    const membership = await this.getMembership(userId);
+    const membership = await requireWorkspaceMembership(this.prisma, userId);
 
     const workflow = await this.prisma.workflow.findFirst({
       where: {
@@ -389,7 +389,7 @@ export class WorkflowService {
     workflowId: string,
     dto: UpdateWorkflowDto,
   ) {
-    const membership = await this.getMembership(userId);
+    const membership = await requireWorkspaceMembership(this.prisma, userId);
 
     const existingWorkflow =
       await this.prisma.workflow.findFirst({
@@ -431,7 +431,7 @@ export class WorkflowService {
   }
 
   async publishVersion(userId: string, workflowId: string, versionId: string, dto: PublishWorkflowVersionDto) {
-    const membership = await this.getMembership(userId);
+    const membership = await requireWorkspaceMembership(this.prisma, userId);
     if (!Number.isInteger(dto.expectedRevision) || dto.expectedRevision < 0 || dto.expectedRevision > 2147483647) {
       throw new BadRequestException('Invalid workflow revision.');
     }
@@ -461,7 +461,7 @@ export class WorkflowService {
   }
 
   async createDraft(userId: string, workflowId: string, dto: CreateWorkflowDraftDto) {
-    const membership = await this.getMembership(userId);
+    const membership = await requireWorkspaceMembership(this.prisma, userId);
     if (typeof dto.sourceVersionId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(dto.sourceVersionId)) {
       throw new BadRequestException('Invalid source version.');
     }
@@ -489,7 +489,7 @@ export class WorkflowService {
   }
 
   async remove(userId: string, workflowId: string) {
-    const membership = await this.getMembership(userId);
+    const membership = await requireWorkspaceMembership(this.prisma, userId);
     return this.withLifecycleLock(membership.workspaceId, workflowId, async tx => {
       const published = await tx.workflowVersion.findFirst({ where: { workflowId, status: 'PUBLISHED' }, select: { id: true } });
       const history = await tx.workflowExecution.findFirst({
@@ -1012,26 +1012,5 @@ export class WorkflowService {
       value !== null &&
       !Array.isArray(value)
     );
-  }
-
-  private async getMembership(userId: string) {
-    const membership =
-      await this.prisma.workspaceMember.findFirst({
-        where: {
-          userId,
-        },
-        select: {
-          workspaceId: true,
-          role: true,
-        },
-      });
-
-    if (!membership) {
-      throw new ForbiddenException(
-        'The authenticated user does not belong to a workspace.',
-      );
-    }
-
-    return membership;
   }
 }

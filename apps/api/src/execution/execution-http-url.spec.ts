@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { ExecutionQueueService } from './execution-queue.service';
 import { ExecutionService } from './execution.service';
@@ -265,5 +265,23 @@ describe('ExecutionService enqueue compensation', () => {
     expect(f.stepUpdates).toHaveLength(1);
     expect(f.status()).toBe('PENDING'); // simulated rollback, not a real PostgreSQL test
     expect(f.queued).toHaveLength(1);
+  });
+  it('rejects missing membership before accessing executions or enqueueing', async () => {
+    const prisma = {
+      workspaceMember: { findFirst: jest.fn().mockResolvedValue(null) },
+      workflow: { findFirst: jest.fn() },
+      workflowExecution: { findFirst: jest.fn(), findMany: jest.fn(), create: jest.fn() },
+    };
+    const queue = { enqueue: jest.fn() };
+    const service = new ExecutionService(prisma as unknown as PrismaService, queue as unknown as ExecutionQueueService);
+    const userId = 'user-without-workspace';
+    await expect(service.create(userId, { workflowId: 'workflow-1', versionId: 'version-1' })).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.findAll(userId)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.findOne(userId, 'execution-1')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.workflow.findFirst).not.toHaveBeenCalled();
+    expect(prisma.workflowExecution.findFirst).not.toHaveBeenCalled();
+    expect(prisma.workflowExecution.findMany).not.toHaveBeenCalled();
+    expect(prisma.workflowExecution.create).not.toHaveBeenCalled();
+    expect(queue.enqueue).not.toHaveBeenCalled();
   });
 });

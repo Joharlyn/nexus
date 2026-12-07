@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -15,6 +14,7 @@ import { ExecutionContext, validateHttpRequestForExecution, HttpRequestConfigErr
 
 import { assertWorkflowCredentialAccess } from '../credentials/credential-workflow-access';
 import { PrismaService } from '../prisma/prisma.service';
+import { requireWorkspaceMembership } from '../workspace/workspace-membership';
 import { validateWorkflowGraph } from '../workflow/workflow-graph-validator';
 
 import { CreateExecutionDto } from './dto/create-execution.dto';
@@ -80,9 +80,7 @@ export class ExecutionService {
     dto: CreateExecutionDto,
   ) {
     const membership =
-      await this.getMembership(
-        userId,
-      );
+      await requireWorkspaceMembership(this.prisma, userId);
 
     const workflow =
       await this.prisma.workflow.findFirst({
@@ -336,9 +334,7 @@ export class ExecutionService {
     userId: string,
   ) {
     const membership =
-      await this.getMembership(
-        userId,
-      );
+      await requireWorkspaceMembership(this.prisma, userId);
 
     return this.prisma.workflowExecution.findMany({
       where: {
@@ -397,9 +393,7 @@ export class ExecutionService {
     executionId: string,
   ) {
     const membership =
-      await this.getMembership(
-        userId,
-      );
+      await requireWorkspaceMembership(this.prisma, userId);
 
     const execution =
       await this.prisma.workflowExecution.findFirst({
@@ -949,29 +943,5 @@ export class ExecutionService {
         value,
       )
     );
-  }
-
-  private async getMembership(
-    userId: string,
-  ) {
-    const membership =
-      await this.prisma.workspaceMember.findFirst({
-        where: {
-          userId,
-        },
-
-        select: {
-          workspaceId: true,
-          role: true,
-        },
-      });
-
-    if (!membership) {
-      throw new ForbiddenException(
-        'The authenticated user does not belong to a workspace.',
-      );
-    }
-
-    return membership;
   }
 }

@@ -217,4 +217,11 @@ describe('ApiRegistryService', () => {
     await expect(service.update('user-1', 'api-1', {name: 'New label'})).resolves.toMatchObject({name: 'New label'});
     expect(prismaMock.api.update).toHaveBeenCalledWith(expect.objectContaining({where: {id: 'api-1', workspaceId: 'workspace-1'}}));
   });
+  it('rejects missing membership before reading or creating APIs', async () => {
+    prismaMock.workspaceMember.findFirst.mockResolvedValue(null);
+    await expect(service.findAll('user-without-workspace')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.create('user-without-workspace', { name: 'API', baseUrl: 'https://example.com' })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prismaMock.api.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.api.create).not.toHaveBeenCalled();
+  });
 });
