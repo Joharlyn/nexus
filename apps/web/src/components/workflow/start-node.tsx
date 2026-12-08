@@ -1,17 +1,14 @@
 'use client';
 
-import {
-  Handle,
-  NodeProps,
-  Position,
-} from '@xyflow/react';
+import type { NodeProps } from '@xyflow/react';
+import { NodePorts } from './node-ports';
 
 export function StartNode({
   selected,
 }: NodeProps) {
   return (
     <div
-      className={`min-w-[180px] rounded-xl border bg-zinc-950 shadow-lg transition ${
+      className={`relative nexus-studio-node nexus-node-start min-w-[180px] rounded-xl border bg-zinc-950 shadow-lg transition ${
         selected
           ? 'border-emerald-500'
           : 'border-zinc-700'
@@ -34,16 +31,13 @@ export function StartNode({
       </div>
 
       <div className="border-t border-zinc-800 px-4 py-2.5">
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-zinc-400">
           Workflow entry point
         </p>
       </div>
 
-      <Handle
-        type="source"
-        position={Position.Right}
-        className="!h-3 !w-3 !border-2 !border-zinc-950 !bg-emerald-400"
-      />
+
+      <NodePorts kind="start" />
     </div>
   );
 }

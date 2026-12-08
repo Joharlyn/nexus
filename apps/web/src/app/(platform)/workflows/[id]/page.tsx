@@ -141,8 +141,8 @@ function WorkflowDetails({ workflowId }: { workflowId: string }) {
     };
 
   return (
-    <div>
-      <div className="mb-6">
+    <div className="min-w-0">
+      <div className="mb-3">
         <Link
           href="/workflows"
           className="inline-block text-sm text-zinc-500 transition hover:text-white"
@@ -151,11 +151,11 @@ function WorkflowDetails({ workflowId }: { workflowId: string }) {
         </Link>
       </div>
 
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-6">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="mb-2 flex flex-wrap items-center gap-3">
-            <p className="text-sm font-medium uppercase tracking-[0.25em] text-zinc-500">
-              Workflow Editor
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-200">
+              Workflow Studio
             </p>
 
             <span className="rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1 text-xs text-zinc-400">
@@ -166,7 +166,7 @@ function WorkflowDetails({ workflowId }: { workflowId: string }) {
             </span>
           </div>
 
-          <h1 className="text-3xl font-semibold tracking-tight">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
             {workflow.name}
           </h1>
 

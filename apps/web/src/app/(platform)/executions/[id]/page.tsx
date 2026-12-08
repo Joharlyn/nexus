@@ -338,7 +338,7 @@ export default function ExecutionDetailPage() {
   const hasConditions = execution.steps.some(step => step.nodeType === 'condition');
 
   return (
-    <div className="max-w-6xl">
+    <div className="nexus-executions mx-auto w-full max-w-[1440px]">
       {(refreshError || execution.status === 'PENDING' || execution.status === 'RUNNING') && (
         <div role="status" className={`mb-4 rounded-xl border px-4 py-3 text-sm ${refreshError ? 'border-amber-900/50 bg-amber-950/20 text-amber-300' : 'border-blue-900/50 bg-blue-950/20 text-blue-300'}`}>
           {refreshError || (execution.status === 'PENDING' ? 'Waiting for worker. Updating automatically...' : 'Execution in progress. Updating automatically...')}
@@ -354,7 +354,7 @@ export default function ExecutionDetailPage() {
       <div className="mt-7 flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
-            <p className="text-sm font-medium uppercase tracking-[0.25em] text-zinc-500">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-200">
               Execution
             </p>
 
@@ -371,7 +371,7 @@ export default function ExecutionDetailPage() {
             </span>
           </div>
 
-          <h1 className="mt-3 text-4xl font-semibold tracking-tight text-white">
+          <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white">
             {execution.workflow
               ?.name ??
               'Deleted workflow'}
@@ -389,7 +389,7 @@ export default function ExecutionDetailPage() {
           )}
         </div>
 
-        <div className="text-left text-xs text-zinc-600 lg:text-right">
+        <div className="text-left text-xs text-zinc-400 lg:text-right">
           <p>
             Version{' '}
             {execution
@@ -408,7 +408,7 @@ export default function ExecutionDetailPage() {
         </div>
       </div>
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <SummaryCard
           label="Duration"
           value={formatDuration(
@@ -434,7 +434,7 @@ export default function ExecutionDetailPage() {
       </div>
 
       {hasConditions && (
-        <section className="mt-6 rounded-2xl border border-zinc-800 bg-zinc-950 p-5">
+        <section className="mt-6 nexus-execution-panel rounded-xl border p-5">
           <h2 className="text-sm font-semibold text-amber-300">Control flow</h2>
           <p className="mt-2 text-sm text-zinc-400">{controlFlow.trueCount + controlFlow.falseCount} recorded decisions · {controlFlow.trueCount} TRUE · {controlFlow.falseCount} FALSE · {controlFlow.branchSkippedCount} skipped by branch selection</p>
           <p className="mt-2 text-xs text-zinc-500">A FALSE decision is successful evaluation, not a failed step. Counts update as the execution progresses.</p>
@@ -442,7 +442,7 @@ export default function ExecutionDetailPage() {
       )}
 
       {(retrySummary.recordedSteps > 0 || retrySummary.invalidSteps > 0) && (
-        <section className="mt-6 rounded-2xl border border-zinc-800 bg-zinc-950 p-5">
+        <section className="mt-6 nexus-execution-panel rounded-xl border p-5">
           <h2 className="text-sm font-semibold text-cyan-300">HTTP attempts & retries</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <SummaryCard label="Recorded attempts" value={`${retrySummary.attempts}`} />
@@ -466,7 +466,7 @@ export default function ExecutionDetailPage() {
         </div>
       )}
 
-      <section className="mt-10">
+      <section className="mt-7">
         <div className="mb-5">
           <h2 className="text-xl font-semibold text-white">
             Execution timeline
@@ -478,7 +478,7 @@ export default function ExecutionDetailPage() {
           </p>
         </div>
 
-        <div className="space-y-4">
+        <div className="nexus-execution-timeline space-y-3">
           {execution.steps.map(
             (step) => (
               <ExecutionStepCard
@@ -491,7 +491,7 @@ export default function ExecutionDetailPage() {
         </div>
       </section>
 
-      <section className="mt-10 grid gap-5 lg:grid-cols-2">
+      <section className="mt-7 grid gap-5 lg:grid-cols-2">
         <InfoPanel
           title="Execution timing"
         >
@@ -562,7 +562,7 @@ export default function ExecutionDetailPage() {
         </InfoPanel>
       </section>
 
-      <section className="mt-10 space-y-4">
+      <section className="mt-7 space-y-4">
         <h2 className="text-xl font-semibold text-white">
           Raw execution data
         </h2>
@@ -598,16 +598,16 @@ function ExecutionStepCard({
     );
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950">
+    <article className="overflow-hidden nexus-execution-panel rounded-xl border">
       <div className="flex flex-col gap-5 px-6 py-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 items-start gap-4">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-black text-sm font-medium text-zinc-400">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#293740] bg-black text-sm font-medium text-zinc-400">
             {step.sequence}
           </div>
 
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
-              <p className="text-xs font-medium uppercase tracking-[0.16em] text-zinc-600">
+              <p className="text-xs font-medium uppercase tracking-[0.16em] text-zinc-400">
                 {getNodeTypeLabel(
                   step.nodeType,
                 )}
@@ -629,7 +629,7 @@ function ExecutionStepCard({
             </h3>
 
             {step.url && (
-              <p className="mt-2 break-all font-mono text-xs text-zinc-500">
+              <p className="mt-2 break-all font-mono text-xs text-zinc-400">
                 {step.status === 'SKIPPED' && <span className="mr-2 text-zinc-400">Configured request (not sent):</span>}
                 {step.method && (
                   <span className="mr-2 text-zinc-300">
@@ -649,7 +649,7 @@ function ExecutionStepCard({
           {step.statusCode !==
             null && (
             <div>
-              <p className="text-xs text-zinc-600">
+              <p className="text-xs text-zinc-400">
                 HTTP
               </p>
 
@@ -669,7 +669,7 @@ function ExecutionStepCard({
           )}
 
           <div>
-            <p className="text-xs text-zinc-600">
+            <p className="text-xs text-zinc-400">
               Duration
             </p>
 
@@ -683,7 +683,7 @@ function ExecutionStepCard({
       </div>
 
       {decision && (
-        <div className="border-t border-zinc-800 bg-amber-950/10 px-6 py-4">
+        <div className="border-t border-[#293740] bg-amber-950/10 px-6 py-4">
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-sm font-medium text-zinc-200">Condition evaluated</p>
             <span className={`rounded-md border px-2 py-1 text-xs font-semibold ${decision.result ? 'border-emerald-900 text-emerald-300' : 'border-rose-900 text-rose-300'}`}>{decision.branch.toUpperCase()}</span>
@@ -694,10 +694,10 @@ function ExecutionStepCard({
         </div>
       )}
       {step.nodeType === 'condition' && step.status === 'SUCCESS' && !decision && (
-        <p className="border-t border-zinc-800 px-6 py-4 text-sm text-zinc-400">No valid recorded decision available.</p>
+        <p className="border-t border-[#293740] px-6 py-4 text-sm text-zinc-400">No valid recorded decision available.</p>
       )}
       {skipExplanation && (
-        <p className="border-t border-zinc-800 bg-zinc-900/30 px-6 py-4 text-sm text-zinc-400">{skipExplanation}</p>
+        <p className="border-t border-[#293740] bg-zinc-900/30 px-6 py-4 text-sm text-zinc-400">{skipExplanation}</p>
       )}
 
       <RetryHistoryPanel step={step} executionStatus={execution.status} />
@@ -710,7 +710,7 @@ function ExecutionStepCard({
         </div>
       )}
 
-      <div className="border-t border-zinc-900 px-6 py-4">
+      <div className="border-t border-[#293740] px-6 py-4">
         <div className="grid gap-3">
           <JsonDetails
             title="Input"
@@ -730,22 +730,22 @@ function ExecutionStepCard({
 function RetryHistoryPanel({ step, executionStatus }: { step: ExecutionStep; executionStatus: ExecutionStatus }) {
   const history = readRetryHistory(step);
   if (history.kind === 'not_applicable') return null;
-  if (history.kind === 'invalid') return <p className="border-t border-zinc-800 px-6 py-4 text-xs text-amber-300">Attempt history is invalid and cannot be displayed reliably.</p>;
+  if (history.kind === 'invalid') return <p className="border-t border-[#293740] px-6 py-4 text-xs text-amber-300">Attempt history is invalid and cannot be displayed reliably.</p>;
   if (history.kind !== 'recorded') return (
-    <p className="border-t border-zinc-800 px-6 py-3 text-xs text-zinc-500">
+    <p className="border-t border-[#293740] px-6 py-3 text-xs text-zinc-500">
       {step.status === 'RUNNING' ? 'No completed HTTP attempt recorded yet.' : 'No HTTP attempt records available. This may be a historical execution or a failure before an attempt was recorded.'}
     </p>
   );
   const running = step.status === 'RUNNING' && executionStatus === 'RUNNING';
   return (
-    <section className="space-y-3 border-t border-zinc-800 px-6 py-4">
+    <section className="space-y-3 border-t border-[#293740] px-6 py-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-sm font-semibold text-zinc-200">HTTP attempt history</h4>
         <p className="text-xs text-zinc-400">{history.attempts.length} recorded · {history.attempts.length - 1} retries{history.recovered && <span className="ml-2 text-emerald-300">Recovered after retry</span>}</p>
       </div>
       <ol className="space-y-2">
         {history.attempts.map(attempt => (
-          <li key={attempt.attempt} className="rounded-lg border border-zinc-800 bg-zinc-900/30 p-3">
+          <li key={attempt.attempt} className="rounded-lg border border-[#293740] bg-zinc-900/30 p-3">
             <div className="flex flex-wrap items-center gap-3 text-sm">
               <span className="font-medium text-zinc-200">Attempt {attempt.attempt}</span>
               <span className={attempt.outcome === 'success' ? 'text-emerald-300' : 'text-red-300'}>{retryAttemptLabel(attempt)}</span>
@@ -779,26 +779,26 @@ function JsonDetails({
     value !== undefined;
 
   return (
-    <details className="group rounded-xl border border-zinc-900 bg-black/40">
+    <details className="group rounded-lg border border-[#293740] bg-[#0d151c]">
       <summary className="cursor-pointer list-none px-4 py-3 text-sm text-zinc-400 transition hover:text-white">
         <div className="flex items-center justify-between gap-4">
           <span>{title}</span>
 
-          <span className="text-xs text-zinc-700 transition group-open:rotate-90">
+          <span className="text-xs text-zinc-400 transition group-open:rotate-90">
             →
           </span>
         </div>
       </summary>
 
-      <div className="border-t border-zinc-900">
+      <div className="border-t border-[#293740]">
         {hasValue ? (
-          <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap break-words p-4 font-mono text-xs leading-6 text-zinc-400">
+          <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap break-words p-4 font-mono text-xs leading-6 text-cyan-100/90">
             {stringifyJson(
               value,
             )}
           </pre>
         ) : (
-          <p className="p-4 text-sm text-zinc-700">
+          <p className="p-4 text-sm text-zinc-400">
             No data.
           </p>
         )}
@@ -815,8 +815,8 @@ function SummaryCard({
   value: string;
 }) {
   return (
-    <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-5">
-      <p className="text-xs font-medium uppercase tracking-[0.16em] text-zinc-600">
+    <div className="nexus-execution-panel rounded-xl border p-5">
+      <p className="text-xs font-medium uppercase tracking-[0.16em] text-zinc-400">
         {label}
       </p>
 
@@ -835,7 +835,7 @@ function InfoPanel({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-6">
+    <div className="nexus-execution-panel rounded-xl border p-6">
       <h3 className="text-sm font-semibold text-white">
         {title}
       </h3>
@@ -858,7 +858,7 @@ function InfoRow({
 }) {
   return (
     <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-      <span className="text-sm text-zinc-600">
+      <span className="text-sm text-zinc-400">
         {label}
       </span>
 

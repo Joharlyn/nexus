@@ -45,3 +45,13 @@ Supersedes the initialization sequence in 6.2c–6.2e. The loading-style screen,
 The user accepted the final 6.2f logo-only introduction on 2026-12-07. Local production build, lint, 128 frontend tests and diff checks passed; no claim of a completed mobile or accessibility audit. The accepted authentication artwork and route transitions are preserved.
 
 6.3 adds a 400 ms reduced-motion-aware platform entrance after AuthGuard accepts the session, scoped resource surfaces and semantic HTTP method labels, client-side API search, and on-demand API and credential creation forms. Existing endpoint testing, credential validation, write-only secret clearing and request contracts remain unchanged. Browser acceptance and regression pending. No backend or dependency changes.
+
+## 6.3 technical evidence and 6.4a — Workflow Studio
+
+6.3 production build, lint and 128/128 Web tests passed locally on 2026-12-07; video shows API list, creation panel, API details, endpoint testing view, credentials and authenticated navigation. This does not establish full mutation, keyboard or responsive acceptance.
+
+6.4a introduces client-side workflow search, an on-demand create form, a scoped studio surface with node/connection counts, responsive palette/canvas/inspector layout, semantic node accents and refined controls. Existing workflow graph payloads, lifecycle guards, version selection, validation, persistence and execution requests are unchanged. Auth introduction and resource views remain unchanged. Browser and build verification pending.
+
+### 6.4a refinement / 6.4b — Directional ports and execution console
+
+6.4a production build, lint and 128 frontend tests passed locally on 2026-12-07. Browser recording demonstrated studio navigation and the limitation of fixed side ports. The refinement adds distinct input/output ports on all four sides where node rules permit, reconnect validation, and an immutable display projection for old edges. Ordinary selected ports persist as existing handle strings; conditional branch aliases normalize to the exact canonical true/false engine contract, and the visible branch output side is chosen from relative geometry rather than stored. No published graph is rewritten. The execution list adds a compact table and local search/status filtering; details retain polling, retry, condition and safe diagnostic semantics. Authentication remains unchanged. New regression and browser acceptance pending.

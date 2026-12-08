@@ -22,6 +22,7 @@ import { useRouter } from 'next/navigation';
 import { sessionFetch } from '@/components/session-request';
 import { confirmLifecycleResult, hasDefinitionChanges, lifecycleError, lifecycleRequest, versionActions, type VersionSummary } from './workflow-version-client';
 
+import { displayPorts, normalizeConnection } from './workflow-ports';
 import { EndNode } from './end-node';
 import { ConditionNode } from './condition-node';
 import { ConditionInspector } from './condition-inspector';
@@ -76,13 +77,14 @@ export function WorkflowEditor({
   const [connectionError, setConnectionError] = useState('');
   // Visual labels are derived from persisted handles, not stored as graph metadata.
   const displayEdges = useMemo(() => edges.map(edge => {
-    if (edge.sourceHandle !== 'true' && edge.sourceHandle !== 'false') return edge;
+    const projected = displayPorts(edge, nodes);
+    if (edge.sourceHandle !== 'true' && edge.sourceHandle !== 'false') return projected;
     const active = edge.sourceHandle === 'true';
     const color = active ? '#34d399' : '#fb7185';
-    return { ...edge, label: active ? 'TRUE' : 'FALSE', style: { ...edge.style, stroke: color },
+    return { ...projected, label: active ? 'TRUE' : 'FALSE', style: { ...edge.style, stroke: color },
       labelStyle: { fill: color, fontWeight: 600, fontSize: 10 },
       labelBgStyle: { fill: '#09090b', fillOpacity: 0.95 } };
-  }), [edges]);
+  }), [edges, nodes]);
 
   const handleUnauthorized = useCallback(() => {
     router.replace('/login');
@@ -264,25 +266,23 @@ export function WorkflowEditor({
 
   const onConnect = useCallback((connection: Connection) => {
     if (readOnly || actionRef.current || isRunning || needsReload) return;
-    if (!connection.source || !connection.target || connection.source === connection.target) return;
-    const sourceNode = nodes.find((node) => node.id === connection.source);
-    const targetNode = nodes.find((node) => node.id === connection.target);
-    if (!sourceNode || !targetNode || sourceNode.type === 'end' || targetNode.type === 'start') return;
-    if (sourceNode.type === 'condition') {
-      if (connection.sourceHandle !== 'true' && connection.sourceHandle !== 'false') {
-        setConnectionError('Select the TRUE or FALSE output of the Condition.'); return;
-      }
-      if (edges.some(edge => edge.source === connection.source && edge.sourceHandle === connection.sourceHandle)) {
-        setConnectionError('Each Condition output accepts one connection. Remove the existing edge first.'); return;
-      }
-      if (edges.some(edge => edge.source === connection.source && edge.target === connection.target)) {
-        setConnectionError('TRUE and FALSE must have different immediate targets. They may converge later.'); return;
-      }
-    } else if (connection.sourceHandle === 'true' || connection.sourceHandle === 'false') {
-      setConnectionError('Only Condition nodes can use TRUE and FALSE outputs.'); return;
-    }
+    const result = normalizeConnection(connection, nodes, edges);
+    if (!result.connection) { setConnectionError(result.error); return; }
+    const normalized = result.connection;
     setConnectionError('');
-    setEdges((currentEdges) => addEdge({ ...connection, type: 'smoothstep' }, currentEdges));
+    setEdges(current => addEdge({ ...normalized, type: 'smoothstep' }, current));
+    markGraphDirty();
+  }, [edges, markGraphDirty, nodes, setEdges, readOnly, isRunning, needsReload]);
+
+  const onReconnect = useCallback((oldEdge: Edge, connection: Connection) => {
+    if (readOnly || actionRef.current || isRunning || needsReload) return;
+    const existing = edges.find(edge => edge.id === oldEdge.id);
+    if (!existing) return;
+    const result = normalizeConnection(connection, nodes, edges.filter(edge => edge.id !== oldEdge.id));
+    if (!result.connection) { setConnectionError(result.error); return; }
+    const normalized = result.connection;
+    setConnectionError('');
+    setEdges(current => current.map(edge => edge.id === oldEdge.id ? { ...edge, ...normalized } : edge));
     markGraphDirty();
   }, [edges, markGraphDirty, nodes, setEdges, readOnly, isRunning, needsReload]);
 
@@ -367,8 +367,8 @@ export function WorkflowEditor({
   const isEmpty = nodes.length === 0;
 
   return (
-    <div>
-      <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-zinc-800 p-3 text-sm">
+    <div className="nexus-studio">
+      <div className="nexus-resource-surface mb-3 flex flex-wrap items-center gap-3 rounded-xl border p-3 text-sm">
         <label htmlFor="workflow-version">Version history</label>
         <select id="workflow-version" value={versionId} disabled={busy} onChange={event => switchVersion(event.target.value)} className="rounded border border-zinc-700 bg-zinc-950 px-3 py-2">
           {versions.map(v => <option key={v.id} value={v.id}>Version {v.version} · {v.status}</option>)}
@@ -381,7 +381,7 @@ export function WorkflowEditor({
         {!readOnly && <span className="text-xs text-zinc-400">Save before publishing. Only published versions can run.</span>}
       </div>
       {lifecycleMessage && <p role="alert" className="mb-3 text-sm text-amber-300">{lifecycleMessage}</p>}
-      <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950">
+      <div className="nexus-studio-frame overflow-hidden rounded-xl border">
         <WorkflowEditorToolbar
           saveState={saveState}
           readOnly={readOnly}
@@ -396,12 +396,17 @@ export function WorkflowEditor({
           onRun={handleRun}
         />
 
-        <div className="flex h-[calc(100vh-18rem)] min-h-[560px]" inert={busy || needsReload}>
+        <div className="nexus-studio-body" inert={busy || needsReload}>
           {!readOnly && <NodePalette hasStartNode={hasStartNode} onAddNode={handlePaletteAdd} />}
-          <div className="relative min-w-0 flex-1" onDragOver={readOnly ? undefined : handleDragOver} onDrop={readOnly ? undefined : handleDrop}>
+          <div className="nexus-studio-canvas relative min-w-0 flex-1" onDragOver={readOnly ? undefined : handleDragOver} onDrop={readOnly ? undefined : handleDrop}>
+            <div className="pointer-events-none absolute left-3 top-3 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-[#293740] bg-[#101820]/95 px-3 py-2 text-xs text-zinc-300">
+              <span className="font-semibold text-cyan-200">Canvas</span>
+              <span>{nodes.length} {nodes.length === 1 ? 'node' : 'nodes'} · {edges.length} {edges.length === 1 ? 'connection' : 'connections'}</span>
+              {readOnly && <span className="text-emerald-300">Read only</span>}
+            </div>
             {isEmpty && !readOnly && (
               <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
-                <div className="max-w-sm text-center">
+                <div className="mx-4 max-w-sm rounded-xl border border-[#293740] bg-[#101820]/90 p-5 text-center">
                   <p className="text-sm font-medium text-zinc-300">This workflow is empty</p>
                   <p className="mt-2 text-sm leading-6 text-zinc-600">
                     Add a node from the palette to start designing your workflow.
@@ -417,6 +422,7 @@ export function WorkflowEditor({
               onNodesChange={handleNodesChange}
               onEdgesChange={handleEdgesChange}
               onConnect={readOnly ? undefined : onConnect}
+              onReconnect={readOnly ? undefined : onReconnect}
               nodesDraggable={actions.canEdit}
               nodesConnectable={actions.canEdit}
               edgesReconnectable={actions.canEdit}
@@ -428,12 +434,12 @@ export function WorkflowEditor({
               minZoom={0.25}
               maxZoom={2}
             >
-              <Background variant={BackgroundVariant.Dots} gap={24} size={1} />
+              <Background variant={BackgroundVariant.Dots} gap={22} size={1.15} color="#32434d" />
               <Controls />
               <MiniMap pannable zoomable />
             </ReactFlow>
           </div>
-          <div className="w-[320px] min-w-0 shrink-0 overflow-y-auto border-l border-zinc-800 bg-zinc-950">
+          <div className="nexus-studio-inspector min-w-0 shrink-0 overflow-y-auto">
             {readOnly ? <div className="p-4 text-sm text-zinc-300">
               <p className="font-medium">Published definition · read only</p>
               {selectedNode ? <pre className="mt-3 overflow-auto whitespace-pre-wrap break-all text-xs text-zinc-400">{JSON.stringify({ id: selectedNode.id, type: selectedNode.type, data: selectedNode.data }, null, 2)}</pre> : <p className="mt-3 text-zinc-500">Select a node to inspect its saved configuration.</p>}

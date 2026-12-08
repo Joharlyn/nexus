@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import { useExecutionPolling } from '../../../components/execution/use-execution-polling';
 
 type ExecutionStatus =
@@ -123,6 +124,11 @@ export default function ExecutionsPage() {
     errorMessage: 'Unable to load execution history.',
   });
   const executions = data ?? [];
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('ALL');
+  const query = search.trim().toLowerCase();
+  const visible = executions.filter(run => (status === 'ALL' || run.status === status) &&
+    (!query || `${run.workflow?.name ?? 'Deleted workflow'} ${run.id}`.toLowerCase().includes(query)));
 
   const completedCount =
     executions.filter(
@@ -148,196 +154,45 @@ export default function ExecutionsPage() {
     ).length;
 
   return (
-    <div className="max-w-6xl">
-      {refreshError && (
-        <div role="status" className="mb-4 rounded-xl border border-amber-900/50 bg-amber-950/20 px-4 py-3 text-sm text-amber-300">{refreshError}</div>
-      )}
-      {!isLoading && !error && !refreshError && (
-        <p className="mb-3 text-xs text-emerald-400">Live updates enabled</p>
-      )}
-      <div className="mb-10">
-        <p className="mb-2 text-sm font-medium uppercase tracking-[0.25em] text-zinc-500">
-          Observability
-        </p>
-
-        <h1 className="text-4xl font-semibold tracking-tight text-white">
-          Executions
-        </h1>
-
-        <p className="mt-3 max-w-2xl text-zinc-400">
-          Monitor workflow runs,
-          inspect step results and
-          review execution history
-          across your workspace.
-        </p>
+    <div className="nexus-executions mx-auto w-full max-w-[1440px]">
+      <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
+        <div><p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-cyan-200">Observability</p>
+          <h1 className="text-3xl font-semibold tracking-tight text-white">Executions</h1>
+          <p className="mt-2 text-sm text-zinc-400">Monitor workflow runs, inspect step results and review execution history.</p></div>
+        {!isLoading && !error && !refreshError && <p className="flex items-center gap-2 text-xs text-emerald-300"><span className="h-2 w-2 rounded-full bg-emerald-400" />Live updates enabled</p>}
+      </header>
+      {refreshError && <p role="status" className="mb-4 rounded-xl border border-amber-900/50 bg-amber-950/20 px-4 py-3 text-sm text-amber-300">{refreshError}</p>}
+      <div className="mb-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <SummaryCard label="Total executions" value={data ? executions.length : '—'} />
+        <SummaryCard label="Completed" value={data ? completedCount : '—'} />
+        <SummaryCard label="Running / Pending" value={data ? runningCount : '—'} />
+        <SummaryCard label="Failed" value={data ? failedCount : '—'} />
       </div>
-
-      <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <SummaryCard
-          label="Total executions"
-          value={
-            executions.length
-          }
-        />
-
-        <SummaryCard
-          label="Completed"
-          value={completedCount}
-        />
-
-        <SummaryCard
-          label="Running / Pending"
-          value={runningCount}
-        />
-
-        <SummaryCard
-          label="Failed"
-          value={failedCount}
-        />
-      </div>
-
-      <section>
-        <div className="mb-4 flex items-end justify-between gap-4">
-          <div>
-            <h2 className="text-lg font-semibold text-white">
-              Execution history
-            </h2>
-
-            <p className="mt-1 text-sm text-zinc-500">
-              {executions.length}{' '}
-              {executions.length === 1
-                ? 'execution'
-                : 'executions'}{' '}
-              recorded
-            </p>
+      <section className="nexus-execution-panel overflow-hidden rounded-xl border">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#293740] p-4">
+          <div><h2 className="font-semibold text-white">Execution history</h2><p className="mt-1 text-xs text-zinc-400">{data ? `${visible.length} of ${executions.length} recorded` : 'Workspace history'}</p></div>
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            <input aria-label="Search executions" placeholder="Search workflow or run ID…" value={search} onChange={e => setSearch(e.target.value)} className="min-w-0 flex-1 rounded-lg border border-[#354650] bg-[#101820] px-3 py-2 text-sm text-zinc-100 sm:w-60" />
+            <select aria-label="Filter by status" value={status} onChange={e => setStatus(e.target.value)} className="rounded-lg border border-[#354650] bg-[#101820] px-3 py-2 text-sm text-zinc-200">
+              <option value="ALL">All statuses</option>{['COMPLETED','RUNNING','PENDING','FAILED'].map(value => <option key={value} value={value}>{value}</option>)}
+            </select>
           </div>
         </div>
-
-        {error && (
-          <div className="mb-4 rounded-xl border border-red-900/50 bg-red-950/20 px-4 py-3 text-sm text-red-300">
-            {error}
-          </div>
-        )}
-
-        {isLoading ? (
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-6 text-sm text-zinc-500">
-            Loading executions...
-          </div>
-        ) : error && executions.length === 0 ? null : executions.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-950/50 px-6 py-16 text-center">
-            <p className="text-sm font-medium text-zinc-300">
-              No executions yet
-            </p>
-
-            <p className="mt-2 text-sm text-zinc-600">
-              Execute a workflow and
-              its run history will
-              appear here.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {executions.map(
-              (execution) => {
-                const styles =
-                  getStatusStyles(
-                    execution.status,
-                  );
-
-                return (
-                  <Link
-                    key={
-                      execution.id
-                    }
-                    href={`/executions/${execution.id}`}
-                    className="block"
-                  >
-                    <article className="group rounded-2xl border border-zinc-800 bg-zinc-950 px-6 py-5 transition hover:border-zinc-700 hover:bg-zinc-900/70">
-                      <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-3">
-                            <h3 className="truncate text-base font-semibold text-white">
-                              {execution
-                                .workflow
-                                ?.name ??
-                                'Deleted workflow'}
-                            </h3>
-
-                            <span
-                              className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] font-medium ${styles.badge}`}
-                            >
-                              <span
-                                className={`h-1.5 w-1.5 rounded-full ${styles.dot}`}
-                              />
-
-                              {
-                                execution.status
-                              }
-                            </span>
-                          </div>
-
-                          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-zinc-500">
-                            <span>
-                              {
-                                execution
-                                  ._count
-                                  .steps
-                              }{' '}
-                              {execution
-                                ._count
-                                .steps ===
-                              1
-                                ? 'step'
-                                : 'steps'}
-                            </span>
-
-                            <span>
-                              Version{' '}
-                              {execution
-                                .workflowVersion
-                                ?.version ??
-                                '—'}
-                            </span>
-
-                            <span>
-                              {formatDuration(
-                                execution.durationMs,
-                              )}
-                            </span>
-
-                            <span>
-                              {formatDate(
-                                execution.createdAt,
-                              )}
-                            </span>
-                          </div>
-
-                          {execution.error && (
-                            <p className="mt-3 line-clamp-1 text-sm text-red-400">
-                              {
-                                execution.error
-                              }
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="flex shrink-0 items-center gap-4">
-                          <span className="font-mono text-xs text-zinc-700">
-                            {execution.id}
-                          </span>
-
-                          <span className="text-sm text-zinc-600 transition group-hover:text-zinc-300">
-                            Open →
-                          </span>
-                        </div>
-                      </div>
-                    </article>
-                  </Link>
-                );
-              },
-            )}
-          </div>
-        )}
+        {error && <p role="alert" className="m-4 rounded-lg border border-red-900/50 bg-red-950/20 p-3 text-sm text-red-300">{error}</p>}
+        {isLoading ? <p role="status" className="p-8 text-sm text-zinc-400">Loading executions…</p> : error && executions.length === 0 ? null : visible.length === 0 ? (
+          <div className="p-10 text-center"><p className="font-medium text-zinc-200">{executions.length ? 'No matching executions' : 'No executions yet'}</p><p className="mt-2 text-sm text-zinc-400">{executions.length ? 'Try a different search or status.' : 'Execute a workflow and its run history will appear here.'}</p>
+          {executions.length > 0 && <button type="button" onClick={() => {setSearch('');setStatus('ALL')}} className="mt-4 text-sm text-cyan-200 underline">Clear filters</button>}</div>
+        ) : <div className="overflow-x-auto" role="region" aria-label="Execution history table" tabIndex={0}>
+          <table className="w-full min-w-[800px] text-left text-sm">
+            <thead className="bg-[#101820] text-xs text-zinc-400"><tr>{['Workflow','Status','Version','Steps','Duration','Created','Details'].map(label => <th scope="col" key={label} className="whitespace-nowrap px-4 py-3 font-medium">{label}</th>)}</tr></thead>
+            <tbody>{visible.map(run => {const styles = getStatusStyles(run.status);return <tr key={run.id} className="border-t border-[#293740] transition-colors hover:bg-[#192730]">
+              <td className="max-w-[280px] px-4 py-3"><Link href={`/executions/${run.id}`} className="block truncate font-medium text-zinc-100 hover:text-cyan-200">{run.workflow?.name ?? 'Deleted workflow'}</Link><span title={run.id} className="block truncate font-mono text-[11px] text-zinc-400">{run.id}</span>{run.error && <p className="mt-1 line-clamp-1 text-xs text-red-300">{run.error}</p>}</td>
+              <td className="px-4 py-3"><span className={`inline-flex items-center gap-2 whitespace-nowrap rounded-md border px-2 py-1 text-[11px] font-medium ${styles.badge}`}><span className={`h-1.5 w-1.5 rounded-full ${styles.dot}`} />{run.status}</span></td>
+              <td className="px-4 py-3 text-zinc-300">{run.workflowVersion?.version ?? '—'}</td><td className="px-4 py-3 tabular-nums text-zinc-300">{run._count.steps}</td><td className="whitespace-nowrap px-4 py-3 tabular-nums text-zinc-300">{formatDuration(run.durationMs)}</td><td className="whitespace-nowrap px-4 py-3 text-xs text-zinc-400">{formatDate(run.createdAt)}</td>
+              <td className="px-4 py-3"><Link href={`/executions/${run.id}`} aria-label={`Open execution ${run.id}`} className="whitespace-nowrap text-xs font-medium text-cyan-200 hover:underline">Open ↗</Link></td>
+            </tr>})}</tbody>
+          </table>
+        </div>}
       </section>
     </div>
   );
@@ -348,15 +203,15 @@ function SummaryCard({
   value,
 }: {
   label: string;
-  value: number;
+  value: number | string;
 }) {
   return (
-    <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-5">
-      <p className="text-xs font-medium uppercase tracking-[0.16em] text-zinc-600">
+    <div className="nexus-execution-panel rounded-xl border p-4">
+      <p className="text-xs font-medium uppercase tracking-[0.16em] text-zinc-400">
         {label}
       </p>
 
-      <p className="mt-3 text-3xl font-semibold tracking-tight text-white">
+      <p className="mt-2 text-2xl tabular-nums font-semibold tracking-tight text-white">
         {value}
       </p>
     </div>

@@ -131,3 +131,51 @@ body {
 .nexus-method[data-method=POST] { background:#102b37; color:#a5f3fc; border-color:#285266; }
 .nexus-method[data-method=PUT],.nexus-method[data-method=PATCH] { background:#32281a; color:#fde68a; border-color:#665233; }
 .nexus-method[data-method=DELETE] { background:#301d24; color:#fecaca; border-color:#663b47; }
+
+/* Phase 6.4a: Workflow Studio, scoped to the editor. */
+.nexus-studio { container-type:inline-size; }
+.nexus-studio-frame { border-color:#293740; background:#10161c; }
+.nexus-studio-toolbar { background:#151d24; border-color:#293740; }
+.nexus-studio-body { display:flex; height:clamp(550px,calc(100dvh - 14rem),850px); min-width:0; }
+.nexus-studio-palette { width:188px; background:#101820; border-right:1px solid #293740; }
+.nexus-studio-palette button { background:#172129; border-color:#293740; }
+.nexus-studio-palette button:enabled:hover { background:#1a2b34; border-color:#47717c; }
+.nexus-studio-canvas { background:radial-gradient(ellipse at 50% 35%,#14232b 0%,#0b1117 72%); }
+.nexus-studio-inspector { width:300px; background:#101820; border-left:1px solid #293740; }
+.nexus-studio-inspector aside { background:transparent; }
+.nexus-studio-inspector input:not([type=checkbox]):not([type=radio]),.nexus-studio-inspector select,.nexus-studio-inspector textarea { background:#151d24; border-color:#354650; }
+.nexus-studio-inspector :is(input,select,textarea):focus-visible { outline:2px solid #67e8f9; outline-offset:2px; }
+.nexus-studio-node { background:linear-gradient(145deg,#18242c,#101820); box-shadow:0 6px 20px #03060899; transition:border-color .16s,box-shadow .16s; }
+.nexus-studio-node > div { border-color:#293740; }
+.nexus-studio-node.nexus-node-start { --node-accent:#34d399; }
+.nexus-studio-node.nexus-node-http { --node-accent:#67e8f9; }
+.nexus-studio-node.nexus-node-condition { --node-accent:#fbbf24; }
+.nexus-studio-node.nexus-node-end { --node-accent:#fb7185; }
+.nexus-studio-node { border-top-color:var(--node-accent); border-top-width:2px; }
+.nexus-studio .react-flow__node.selected .nexus-studio-node { border-color:var(--node-accent); box-shadow:0 0 0 2px color-mix(in srgb,var(--node-accent) 24%,transparent),0 8px 24px #0009; }
+.nexus-studio .react-flow__controls { border:1px solid #354650; border-radius:8px; overflow:hidden; box-shadow:0 4px 16px #0006; }
+.nexus-studio .react-flow__controls-button { background:#15222a; color:#d5e7eb; border-color:#293740; }
+.nexus-studio .react-flow__controls-button:hover { background:#24414c; }
+.nexus-studio .react-flow__minimap { border:1px solid #354650; border-radius:8px; overflow:hidden; }
+.nexus-studio .react-flow__edge-path { stroke-width:2; }
+@container (max-width:1050px) {
+  .nexus-studio-body { flex-direction:column; height:auto; }
+  .nexus-studio-palette { width:100%; border-right:0; border-bottom:1px solid #293740; }
+  .nexus-studio-palette-items { grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); }
+  .nexus-studio-canvas { flex:none; height:clamp(400px,58dvh,620px); }
+  .nexus-studio-inspector { width:100%; max-height:600px; border-left:0; border-top:1px solid #293740; }
+}
+@media (prefers-reduced-motion:reduce) { .nexus-studio-node { transition:none; } }
+
+/* 6.4: directional workflow ports and observability console. */
+.nexus-studio .react-flow__handle.nexus-port { width:12px; height:12px; border:2px solid #101820; background:var(--node-accent,#67e8f9); z-index:2; transition:box-shadow .15s; }
+.nexus-studio .react-flow__handle.nexus-port-in { background:#101820; border:2px solid var(--node-accent,#67e8f9); }
+.nexus-studio .react-flow__handle.nexus-port-true { background:#34d399; }
+.nexus-studio .react-flow__handle.nexus-port-false { background:#fb7185; }
+.nexus-studio .react-flow__handle.nexus-port:hover { box-shadow:0 0 0 4px #67e8f933; }
+.nexus-studio .react-flow__handle.nexus-port.valid { box-shadow:0 0 0 4px #34d39955; }
+.nexus-execution-panel { border-color:#293740; background:#131b22; }
+.nexus-execution-timeline { border-left:1px solid #354650; margin-left:6px; padding-left:14px; }
+.nexus-execution-timeline > article { position:relative; overflow:visible; }
+.nexus-execution-timeline > article::before { content:''; position:absolute; left:-20px; top:28px; width:10px; height:10px; border-radius:50%; background:#67e8f9; border:2px solid #101820; }
+@media (prefers-reduced-motion:reduce) { .nexus-studio .react-flow__handle.nexus-port { transition:none; } }

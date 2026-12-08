@@ -81,7 +81,7 @@ export function WorkflowEditorToolbar({
         : 'Run this workflow';
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 bg-zinc-950 px-4 py-3">
+    <div className="nexus-studio-toolbar flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
       <div className="flex flex-wrap items-center gap-5" aria-live="polite">
         <div className="flex items-center gap-3">
           <span className={`text-xs font-medium ${getSaveClassName()}`}>
@@ -116,7 +116,7 @@ export function WorkflowEditorToolbar({
           type="button"
           onClick={onSave}
           disabled={busy || isSaving || isValidating || isRunning}
-          className="rounded-lg bg-white px-4 py-2 text-xs font-medium text-black transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-40"
+          className="rounded-lg bg-cyan-200 px-4 py-2 text-xs font-semibold text-[#083344] transition hover:bg-cyan-100 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {isSaving ? 'Saving...' : saveState === 'error' ? 'Retry save' : isSaved ? 'Resave draft' : 'Save'}
         </button>

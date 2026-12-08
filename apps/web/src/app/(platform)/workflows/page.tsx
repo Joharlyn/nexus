@@ -48,6 +48,8 @@ export default function WorkflowsPage() {
 
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
 
+  const [search, setSearch] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
 
@@ -150,6 +152,7 @@ export default function WorkflowsPage() {
 
       setName('');
       setDescription('');
+      setCreateOpen(false);
     } catch (caughtError) {
       setError(
         caughtError instanceof Error
@@ -161,10 +164,14 @@ export default function WorkflowsPage() {
     }
   }
 
+  const query = search.trim().toLowerCase();
+  const visibleWorkflows = workflows.filter(workflow => `${workflow.name} ${workflow.description ?? ''}`.toLowerCase().includes(query));
+
   return (
-    <div className="max-w-6xl">
-      <div className="mb-10">
-        <p className="mb-2 text-sm font-medium uppercase tracking-[0.25em] text-zinc-500">
+    <div className="nexus-resource mx-auto max-w-7xl">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-cyan-200">
           Orchestration
         </p>
 
@@ -177,10 +184,12 @@ export default function WorkflowsPage() {
           that connect APIs, transform data and
           coordinate automated processes.
         </p>
+        </div>
+        <button type="button" aria-expanded={createOpen} aria-controls="create-workflow-form" disabled={isSubmitting} onClick={() => setCreateOpen(open => !open)} className="rounded-lg bg-cyan-200 px-4 py-2.5 text-sm font-semibold text-[#083344] hover:bg-cyan-100 disabled:opacity-50">{createOpen ? 'Close form' : '+ Create workflow'}</button>
       </div>
-
-      <div className="grid gap-8 lg:grid-cols-[380px_1fr]">
-        <section className="fit rounded-2xl border border-zinc-800 bg-zinc-950 p-6">
+      <label className="mb-5 flex flex-wrap items-center gap-3 text-sm text-zinc-400"><span>Search workflows</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Name or description" className="min-w-0 rounded-lg border border-[#354650] bg-[#101820] px-3 py-2 text-sm" /></label>
+      <div className={`grid gap-5 ${createOpen ? 'xl:grid-cols-[340px_minmax(0,1fr)]' : ''}`}>
+        {createOpen && <section id="create-workflow-form" className="nexus-resource-surface h-fit rounded-xl border p-5">
           <h2 className="text-lg font-semibold">
             Create workflow
           </h2>
@@ -246,16 +255,16 @@ export default function WorkflowsPage() {
                 isSubmitting ||
                 name.trim().length < 2
               }
-              className="w-full rounded-lg bg-white px-4 py-3 text-sm font-medium text-black transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-60"
+              className="w-full rounded-lg bg-cyan-200 px-4 py-3 text-sm font-semibold text-[#083344] transition hover:bg-cyan-100 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting
                 ? 'Creating...'
                 : 'Create workflow'}
             </button>
           </form>
-        </section>
+        </section>}
 
-        <section>
+        <section className="min-w-0">
           <div className="mb-4 flex items-center justify-between gap-4">
             <div>
               <h2 className="text-lg font-semibold">
@@ -291,13 +300,14 @@ export default function WorkflowsPage() {
               </p>
 
               <p className="mt-2 text-xs text-zinc-600">
-                Create your first workflow using the
-                form.
+                Select Create workflow to get started.
               </p>
             </div>
+          ) : visibleWorkflows.length === 0 ? (
+            <p className="rounded-xl border border-[#293740] p-6 text-sm text-zinc-400">No workflows match your search.</p>
           ) : (
-            <div className="space-y-4">
-              {workflows.map((workflow) => {
+            <div className="grid gap-3">
+              {visibleWorkflows.map((workflow) => {
                 const latestVersion =
                   workflow.versions[0];
 
@@ -311,7 +321,7 @@ export default function WorkflowsPage() {
                     href={`/workflows/${workflow.id}`}
                     className="block"
                   >
-                    <article className="rounded-2xl border border-zinc-800 bg-zinc-950 p-6 transition hover:border-zinc-700 hover:bg-zinc-900/70">
+                    <article className="nexus-resource-surface rounded-xl border p-5 transition hover:border-[#4a6975]">
                       <div className="flex items-start justify-between gap-6">
                         <div className="min-w-0">
                           <h3 className="text-lg font-semibold">
@@ -368,7 +378,7 @@ export default function WorkflowsPage() {
                           )}
                         </span>
 
-                        <span className="ml-auto font-mono">
+                        <span className="ml-auto min-w-0 break-all font-mono text-zinc-400">
                           {workflow.id}
                         </span>
                       </div>

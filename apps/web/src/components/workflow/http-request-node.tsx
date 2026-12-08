@@ -1,10 +1,7 @@
 'use client';
 
-import {
-  Handle,
-  NodeProps,
-  Position,
-} from '@xyflow/react';
+import type { NodeProps } from '@xyflow/react';
+import { NodePorts } from './node-ports';
 
 import type {
   HttpRequestNodeData,
@@ -23,17 +20,13 @@ export function HttpRequestNode({
 
   return (
     <div
-      className={`min-w-[220px] rounded-xl border bg-zinc-950 shadow-lg transition ${
+      className={`relative nexus-studio-node nexus-node-http min-w-[220px] rounded-xl border bg-zinc-950 shadow-lg transition ${
         selected
           ? 'border-sky-500'
           : 'border-zinc-700'
       }`}
     >
-      <Handle
-        type="target"
-        position={Position.Left}
-        className="!h-3 !w-3 !border-2 !border-zinc-950 !bg-sky-400"
-      />
+
 
       <div className="flex items-center gap-3 px-4 py-3">
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sky-900 bg-sky-950/50 text-xs font-semibold text-sky-300">
@@ -61,12 +54,12 @@ export function HttpRequestNode({
                 {nodeData.method}
               </span>
 
-              <span className="truncate text-xs text-zinc-500">
+              <span className="truncate text-xs text-zinc-400">
                 {nodeData.apiName}
               </span>
             </div>
 
-            <p className="mt-2 truncate font-mono text-xs text-zinc-500">
+            <p className="mt-2 truncate font-mono text-xs text-zinc-400">
               {nodeData.path}
             </p>
           </>
@@ -77,11 +70,8 @@ export function HttpRequestNode({
         )}
       </div>
 
-      <Handle
-        type="source"
-        position={Position.Right}
-        className="!h-3 !w-3 !border-2 !border-zinc-950 !bg-sky-400"
-      />
+
+      <NodePorts kind="httpRequest" />
     </div>
   );
 }

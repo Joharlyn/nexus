@@ -1,0 +1,12 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {portSides,displayPorts,normalizeConnection,branchFromPort} = require('../src/components/workflow/workflow-ports.ts');
+const node = (id,type,x=0,y=0) => ({id,type,position:{x,y}});
+const n = [node('s','start'),node('h','httpRequest',0,300),node('c','condition',300,300),node('e','end',600,300),node('f','end',300,600)];
+const edge = (source,target,sourceHandle,targetHandle) => ({source,target,sourceHandle,targetHandle});
+test('ordinary links support all 16 side combinations with exact persisted ports',()=>{for(const a of portSides)for(const b of portSides){const e=edge('s','h',`out-${a}`,`in-${b}`); assert.deepEqual(normalizeConnection(e,n,[]).connection,e);assert.deepEqual(displayPorts(e,n),e)}});
+test('legacy null handles render toward nearby nodes without mutation',()=>{const e=edge('s','h',null,null);assert.deepEqual(displayPorts(e,n),edge('s','h','out-bottom','in-top'));assert.equal(e.sourceHandle,null)});
+test('condition aliases on every side normalize to canonical engine branch',()=>{for(const side of portSides)for(const branch of ['true','false']){const e=edge('c','e',`${branch}-${side}`,'in-left');assert.equal(normalizeConnection(e,n,[]).connection.sourceHandle,branch)}});
+test('condition visual routing follows geometry without changing saved branch',()=>{const e=edge('c','f','false','in-top');assert.equal(displayPorts(e,n).sourceHandle,'false-bottom');assert.equal(e.sourceHandle,'false');assert.equal(branchFromPort('false-bottom'),'false')});
+test('directional restrictions reject self, outgoing End, incoming Start and wrong ports',()=>{for(const e of [edge('h','h','out-top','in-bottom'),edge('e','h','out-left','in-right'),edge('h','s','out-left','in-right'),edge('h','e','in-top','in-left'),edge('h','e','true-right','in-left'),edge('h','e','out-right','out-left')])assert.equal(normalizeConnection(e,n,[]).connection,null)});
+test('duplicate branch, duplicate pair and missing branch fail closed',()=>{const existing=edge('c','e','true','in-left');for(const e of [edge('c','f','true-bottom','in-top'),edge('c','e','false-top','in-bottom'),edge('c','f','out-bottom','in-top')])assert.equal(normalizeConnection(e,n,[existing]).connection,null);assert.ok(normalizeConnection(edge('c','f','false-bottom','in-top'),n,[existing]).connection);assert.equal(normalizeConnection(edge('s','h','out-left','in-right'),n,[edge('s','h',null,null)]).connection,null)});

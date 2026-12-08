@@ -32,19 +32,19 @@ export function NodePalette({
   }
 
   return (
-    <aside className="w-56 shrink-0 border-r border-zinc-800 bg-zinc-950 p-4">
-      <div className="mb-5">
+    <aside className="nexus-studio-palette shrink-0 overflow-y-auto p-3">
+      <div className="mb-3">
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-zinc-500">
           Nodes
         </p>
 
-        <p className="mt-2 text-xs leading-5 text-zinc-600">
+        <p className="mt-2 text-xs leading-5 text-zinc-400">
           Drag nodes onto the canvas or click
           to add them.
         </p>
       </div>
 
-      <div className="space-y-3">
+      <div className="nexus-studio-palette-items grid gap-2">
         <button
           type="button"
           draggable={!hasStartNode}
@@ -70,14 +70,14 @@ export function NodePalette({
                 Start
               </p>
 
-              <p className="mt-0.5 text-xs text-zinc-600">
+              <p className="mt-0.5 text-xs text-zinc-400">
                 Entry point
               </p>
             </div>
           </div>
 
           {hasStartNode && (
-            <p className="mt-3 border-t border-zinc-900 pt-2 text-xs text-zinc-600">
+            <p className="mt-3 border-t border-zinc-900 pt-2 text-xs text-zinc-400">
               Already added
             </p>
           )}
@@ -107,7 +107,7 @@ export function NodePalette({
                 HTTP Request
               </p>
 
-              <p className="mt-0.5 text-xs text-zinc-600">
+              <p className="mt-0.5 text-xs text-zinc-400">
                 Call an API endpoint
               </p>
             </div>
@@ -125,7 +125,7 @@ export function NodePalette({
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-900 bg-amber-950/50 text-xs font-semibold text-amber-300">IF</div>
             <div className="min-w-0">
               <p className="text-sm font-medium text-zinc-200">Condition</p>
-              <p className="mt-0.5 text-xs text-zinc-600">Choose TRUE or FALSE</p>
+              <p className="mt-0.5 text-xs text-zinc-400">Choose TRUE or FALSE</p>
             </div>
           </div>
         </button>
@@ -154,7 +154,7 @@ export function NodePalette({
                 End
               </p>
 
-              <p className="mt-0.5 text-xs text-zinc-600">
+              <p className="mt-0.5 text-xs text-zinc-400">
                 Completion point
               </p>
             </div>
