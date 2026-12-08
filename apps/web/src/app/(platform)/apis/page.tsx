@@ -3,6 +3,7 @@
 import { sessionFetch } from '@/components/session-request';
 
 import Link from 'next/link';
+import { ResourceDialog } from '@/components/resource-dialog';
 import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -117,7 +118,7 @@ export default function ApisPage() {
 
   return (
     <div className="nexus-resource mx-auto max-w-7xl">
-      <div className="mb-7">
+      <header className="nexus-section-header mb-7"><div>
         <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">
           API Registry
         </p>
@@ -130,17 +131,15 @@ export default function ApisPage() {
           Register and manage external REST APIs available to
           your workspace.
         </p>
-      </div>
+      </div><div className="nexus-header-actions"><button type="button" disabled={isSubmitting || isLoading} onClick={()=>{setError('');setCreateOpen(true);}} className="nexus-primary-action">+ Register API</button></div></header>
 
+      <div className="nexus-resource-banner mb-5"><div><p className="text-xs uppercase tracking-widest text-cyan-200">Connected services</p><p className="mt-1 text-sm text-zinc-300">Your APIs are the building blocks of every workflow.</p></div><div className="text-right"><p className="text-2xl font-semibold tabular-nums">{isLoading || error ? '—' : apis.length}</p><p className="text-xs text-zinc-400">Registered APIs</p></div></div>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <label className="flex min-w-0 items-center gap-3 text-sm text-zinc-400"><span>Search APIs</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Name or URL" className="min-w-0 rounded-lg border border-[#354650] bg-[#101820] px-3 py-2 text-sm" /></label>
-        <button type="button" aria-expanded={createOpen} aria-controls="register-api-form" disabled={isSubmitting || isLoading} onClick={() => setCreateOpen(value => !value)} className="rounded-lg bg-cyan-200 px-4 py-2.5 text-sm font-semibold text-cyan-950 hover:bg-cyan-100 disabled:opacity-50">{createOpen ? 'Close form' : '+ Register API'}</button>
+        <span className="text-xs text-zinc-400">{visible.length} matching services</span>
       </div>
-      <div className={createOpen ? "grid gap-5 lg:grid-cols-[minmax(270px,340px)_minmax(0,1fr)]" : "space-y-5"}>
-        {createOpen && <section id="register-api-form" className="h-fit nexus-resource-surface rounded-xl border p-5">
-          <h2 className="text-lg font-semibold">
-            Register API
-          </h2>
+      <div className="space-y-5">
+        {createOpen && <ResourceDialog title="Register API" busy={isSubmitting} onClose={()=>setCreateOpen(false)}>
 
           <p className="mt-2 text-sm leading-6 text-zinc-400">
             Add a REST API that can later be used inside Nexus
@@ -221,8 +220,10 @@ export default function ApisPage() {
                 ? 'Registering...'
                 : 'Register API'}
             </button>
+            {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+            <button type="button" disabled={isSubmitting} onClick={()=>setCreateOpen(false)} className="nexus-secondary-action w-full">Cancel</button>
           </form>
-        </section>}
+        </ResourceDialog>}
 
         <section className="min-w-0">
           <div className="mb-4 flex items-center justify-between">
@@ -239,7 +240,7 @@ export default function ApisPage() {
             </div>
           </div>
 
-          {error && (
+          {error && !createOpen && (
             <p role="alert" className="mb-4 rounded-lg border border-red-900/50 bg-red-950/30 px-4 py-3 text-sm text-red-300">
               {error}
             </p>
@@ -262,15 +263,16 @@ export default function ApisPage() {
           ) : visible.length === 0 ? (
             <p className="rounded-xl border border-[#293740] p-6 text-sm text-zinc-400">No APIs match your search.</p>
           ) : (
-            <div className={createOpen ? "space-y-3" : "grid gap-4 xl:grid-cols-2"}>
+            <div className="grid gap-4 xl:grid-cols-2 2xl:grid-cols-3">
               {visible.map((api) => (
                 <Link
                   key={api.id}
                   href={`/apis/${api.id}`}
                   className="block"
                 >
-                  <article className="nexus-resource-surface rounded-xl border p-5 transition hover:border-[#354650] hover:bg-zinc-900/70">
-                    <div className="flex items-start justify-between gap-6">
+                  <article className="nexus-api-card nexus-resource-surface flex h-full flex-col rounded-xl border p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="nexus-api-icon" aria-hidden="true">&lt;/&gt;</span>
                       <div className="min-w-0">
                         <h3 className="text-lg font-semibold">
                           {api.name}
@@ -287,17 +289,17 @@ export default function ApisPage() {
                     </div>
 
                     {api.description && (
-                      <p className="mt-5 text-sm leading-6 text-zinc-400">
+                      <p className="my-4 text-sm leading-6 text-zinc-400">
                         {api.description}
                       </p>
                     )}
 
-                    <div className="mt-5 flex items-center justify-between gap-4">
+                    <div className="mt-auto flex items-center justify-between gap-4 border-t border-[#293740] pt-4">
                       <p className="truncate text-xs text-zinc-400">
-                        ID: {api.id}
+                        Updated {new Date(api.updatedAt).toLocaleDateString()}
                       </p>
 
-                      <span className="shrink-0 text-xs text-zinc-400">
+                      <span className="shrink-0 text-xs font-medium text-cyan-200">
                         Open API →
                       </span>
                     </div>

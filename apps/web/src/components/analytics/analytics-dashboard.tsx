@@ -2,16 +2,17 @@ import Link from 'next/link';
 import { ACTIVITY_STATES, formatDuration, formatRate, formatUtc } from './analytics-client';
 import type { AnalyticsSummary } from './analytics-client';
 
-const panel = 'min-w-0 rounded-xl border border-zinc-800 bg-zinc-950 p-4 sm:p-5';
+const panel = 'nexus-dashboard-panel min-w-0 rounded-xl border p-4 sm:p-5';
 const labels = { completed:'Completed', failed:'Failed', running:'Running', pending:'Pending' };
 const colors = { completed:'bg-emerald-400', failed:'bg-red-400', running:'bg-blue-400', pending:'bg-amber-400' };
 const number = (value: number) => value.toLocaleString('en-US');
 function Metric({label,value,detail}: {label:string;value:string|number;detail:string}) {
-  return <section className={panel}><h3 className="text-sm text-zinc-400">{label}</h3><p className="mt-2 text-[28px] leading-tight font-semibold tracking-tight tabular-nums">{typeof value==='number'?number(value):value}</p><p className="mt-1.5 text-xs leading-relaxed text-zinc-400">{detail}</p></section>;
+  return <section className={`${panel} nexus-dashboard-metric`}><h3 className="text-sm text-zinc-400">{label}</h3><p className="mt-2 text-[32px] leading-tight font-semibold tracking-tight tabular-nums">{typeof value==='number'?number(value):value}</p><p className="mt-1.5 text-xs leading-relaxed text-zinc-400">{detail}</p></section>;
 }
 function Activity({summary}:{summary:AnalyticsSummary}) {
   const days=summary.dailyActivity;
-  const max=Math.max(1,...days.map(day=>day.total));
+  const peak=Math.max(1,...days.map(day=>day.total));
+  const max=Math.max(2, Math.ceil(peak/2)*2);
   return <section className={panel} aria-labelledby="activity-heading">
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div><h2 id="activity-heading" className="text-lg font-semibold">Execution activity</h2><p className="mt-1 text-sm text-zinc-400">By creation date (UTC), showing current recorded status. Today is partial.</p></div>
@@ -24,13 +25,13 @@ function Activity({summary}:{summary:AnalyticsSummary}) {
       <div className="min-w-0 flex-1 overflow-x-auto pb-2">
         <div className="relative" style={{minWidth:days.length*(days.length<=7?40:8)}}>
           <div className="pointer-events-none absolute inset-x-0 top-0 h-44 border-y border-zinc-800"><div className="absolute inset-x-0 top-1/2 border-t border-dashed border-zinc-800"/></div>
-          <div className="relative grid gap-px" style={{gridTemplateColumns:`repeat(${days.length}, minmax(0,1fr))`}}>
+          <div className="relative grid gap-1" style={{gridTemplateColumns:`repeat(${days.length}, minmax(0,1fr))`}}>
             {days.map(day=><div key={day.day} className="min-w-0 text-center" title={`${day.day} UTC: ${day.total} total; ${ACTIVITY_STATES.map(k=>`${day[k]} ${labels[k]}`).join(', ')}`}>
-              <div className="mx-auto flex h-44 w-full max-w-12 flex-col-reverse justify-start overflow-hidden rounded-t-sm">{ACTIVITY_STATES.map(k=><div key={k} className={`w-full ${colors[k]}`} style={{height:`${day[k]/max*100}%`}}/>)}</div>
+              <div className="mx-auto flex h-44 w-full max-w-10 flex-col-reverse justify-start overflow-hidden rounded-t-sm">{ACTIVITY_STATES.map(k=><div key={k} className={`w-full ${colors[k]}`} style={{height:`${day[k]/max*100}%`}}/>)}</div>
 
             </div>)}
           </div>
-          <div className="mt-2 grid text-[10px] tabular-nums text-zinc-400" style={{gridTemplateColumns:`repeat(${days.length}, minmax(0,1fr))`}}>{days.map((day,i)=>(i===0||i===days.length-1||days.length<=7||(i<days.length-5&&i%(days.length===30?7:22)===0))?<span key={day.day} className={`whitespace-nowrap ${i===0?'justify-self-start':i===days.length-1?'justify-self-end':'justify-self-center'}`} style={{gridColumn:i+1}}>{day.day.slice(5)}</span>:null)}</div>
+          <div className="mt-2 grid text-[10px] tabular-nums text-zinc-400" style={{gridTemplateColumns:`repeat(${days.length}, minmax(0,1fr))`}}>{days.map((day,i)=>(i===0||i===days.length-1||days.length<=7||(i<days.length-5&&i%(days.length===30?7:22)===0))?<span key={day.day} className={`whitespace-nowrap justify-self-center`} style={{gridColumn:i+1}}>{day.day.slice(5)}</span>:null)}</div>
         </div>
       </div>
     </div>

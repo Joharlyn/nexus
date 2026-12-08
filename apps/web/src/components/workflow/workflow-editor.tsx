@@ -78,7 +78,7 @@ export function WorkflowEditor({
   // Visual labels are derived from persisted handles, not stored as graph metadata.
   const displayEdges = useMemo(() => edges.map(edge => {
     const projected = displayPorts(edge, nodes);
-    if (edge.sourceHandle !== 'true' && edge.sourceHandle !== 'false') return projected;
+    if (edge.sourceHandle !== 'true' && edge.sourceHandle !== 'false') return { ...projected, style: { ...edge.style, stroke: edge.selected ? '#a5f3fc' : '#7398a7' } };
     const active = edge.sourceHandle === 'true';
     const color = active ? '#34d399' : '#fb7185';
     return { ...projected, label: active ? 'TRUE' : 'FALSE', style: { ...edge.style, stroke: color },

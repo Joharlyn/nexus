@@ -1,6 +1,7 @@
 'use client';
 
 import { sessionFetch } from '@/components/session-request';
+import { ResourceDialog } from '@/components/resource-dialog';
 import { EndpointTestPanel } from '@/components/endpoints/endpoint-test-panel';
 
 import Link from 'next/link';
@@ -228,6 +229,7 @@ export default function ApiDetailsPage() {
     event: FormEvent<HTMLFormElement>,
   ) {
     event.preventDefault();
+    if (isSavingApi) return;
 
     setError('');
     setIsSavingApi(true);
@@ -471,22 +473,58 @@ export default function ApiDetailsPage() {
           </span>
         </div>
 
-        {editingApi ? (
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h1 className="text-3xl font-semibold tracking-tight">
+                {api.name}
+              </h1>
+
+              <p className="mt-3 break-all text-zinc-400">
+                {api.baseUrl}
+              </p>
+
+              {api.description && (
+                <p className="mt-4 max-w-2xl text-sm leading-6 text-zinc-400">
+                  {api.description}
+                </p>
+              )}
+            </div>
+
+            <div className="flex shrink-0 gap-2">
+              <button
+                type="button"
+                onClick={() => { setApiName(api.name); setApiBaseUrl(api.baseUrl); setApiDescription(api.description ?? ''); setError(''); setEditingApi(true); }}
+                disabled={isSubmitting || isSavingApi || editingEndpointId !== null}
+                className="rounded-lg border border-[#293740] px-4 py-2 text-sm text-zinc-300 transition hover:bg-zinc-900 hover:text-white"
+              >
+                Edit API
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDeleteApi}
+                className="rounded-lg border border-red-950 px-4 py-2 text-sm text-red-400 transition hover:bg-red-950/30 hover:text-red-300"
+              >
+                Delete API
+              </button>
+            </div>
+          </div>
+        {editingApi && (
+          <ResourceDialog title="Edit API" busy={isSavingApi} onClose={() => { setEditingApi(false); setError(''); }}>
           <form
             onSubmit={handleUpdateApi}
-            className="max-w-2xl nexus-resource-surface rounded-xl border p-5"
+            className="space-y-5"
           >
-            <h2 className="text-lg font-semibold">
-              Edit API
-            </h2>
+            {error && <p role="alert" className="rounded-lg border border-red-900/50 bg-red-950/30 p-3 text-sm text-red-300">{error}</p>}
 
-            <div className="mt-6 space-y-5">
+            <div className="space-y-5">
               <div>
-                <label className="mb-2 block text-sm text-zinc-300">
+                <label htmlFor="edit-api-name" className="mb-2 block text-sm text-zinc-300">
                   Name
                 </label>
 
                 <input
+                  id="edit-api-name" name="apiName" disabled={isSavingApi}
                   value={apiName}
                   onChange={(event) =>
                     setApiName(event.target.value)
@@ -497,12 +535,13 @@ export default function ApiDetailsPage() {
               </div>
 
               <div>
-                <label className="mb-2 block text-sm text-zinc-300">
+                <label htmlFor="edit-api-url" className="mb-2 block text-sm text-zinc-300">
                   Base URL
                 </label>
 
                 <input
                   type="url"
+                  id="edit-api-url" name="apiBaseUrl" disabled={isSavingApi}
                   value={apiBaseUrl}
                   onChange={(event) =>
                     setApiBaseUrl(
@@ -515,11 +554,12 @@ export default function ApiDetailsPage() {
               </div>
 
               <div>
-                <label className="mb-2 block text-sm text-zinc-300">
+                <label htmlFor="edit-api-description" className="mb-2 block text-sm text-zinc-300">
                   Description
                 </label>
 
                 <textarea
+                  id="edit-api-description" name="apiDescription" disabled={isSavingApi}
                   value={apiDescription}
                   onChange={(event) =>
                     setApiDescription(
@@ -544,9 +584,8 @@ export default function ApiDetailsPage() {
 
                 <button
                   type="button"
-                  onClick={() =>
-                    setEditingApi(false)
-                  }
+                  onClick={() => { setEditingApi(false); setError(''); }}
+                  disabled={isSavingApi}
                   className="rounded-lg border border-[#293740] px-4 py-2.5 text-sm text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
                 >
                   Cancel
@@ -554,48 +593,11 @@ export default function ApiDetailsPage() {
               </div>
             </div>
           </form>
-        ) : (
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-semibold tracking-tight">
-                {api.name}
-              </h1>
-
-              <p className="mt-3 break-all text-zinc-400">
-                {api.baseUrl}
-              </p>
-
-              {api.description && (
-                <p className="mt-4 max-w-2xl text-sm leading-6 text-zinc-400">
-                  {api.description}
-                </p>
-              )}
-            </div>
-
-            <div className="flex shrink-0 gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  setEditingApi(true)
-                }
-                className="rounded-lg border border-[#293740] px-4 py-2 text-sm text-zinc-300 transition hover:bg-zinc-900 hover:text-white"
-              >
-                Edit API
-              </button>
-
-              <button
-                type="button"
-                onClick={handleDeleteApi}
-                className="rounded-lg border border-red-950 px-4 py-2 text-sm text-red-400 transition hover:bg-red-950/30 hover:text-red-300"
-              >
-                Delete API
-              </button>
-            </div>
-          </div>
+          </ResourceDialog>
         )}
       </div>
 
-      {error && (
+      {error && !editingApi && (
         <div className="mb-6 rounded-lg border border-red-900/50 bg-red-950/30 px-4 py-3 text-sm text-red-300">
           {error}
         </div>
