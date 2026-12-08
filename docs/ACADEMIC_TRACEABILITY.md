@@ -106,3 +106,8 @@ Phase 6 published at `ab267b8`; 957 regular tests and six builds passed, with un
 ## Final QA evidence — 2026-12-07
 
 Post-correction regular regression 957/957, six Chromium scenarios 6/6, 19 controlled independent cases across runs; 982 controlled distinct cases and two separately classified public diagnostics. API coverage unchanged. Two local 90-request analytics benchmarks with P95 below 100 ms at concurrency 1/5/10 in an empty synthetic workspace; no production capacity claim. Security and limited responsive/keyboard/reduced-motion smoke passed. Record the initial E2E failures, transport correction and external diagnostic limits transparently. See QA_RELEASE_VALIDATION.md. Deployment, backup/restore and independent user acceptance remain open.
+
+
+## 7.5 — Documentation consolidation (2026-12-07 AST)
+
+Implementation/deployment checkpoint `147366c` pushed clean and received as intact Git archive. GitHub Actions #8 (`fbf3dcb`) passed in 2m 9s; #9 (`147366c`) in progress at screenshot, final status pending. Supersedes earlier pending CI statements for `fbf3dcb`, and earlier pending local deployment/recovery statements. See [consolidated evidence](RELEASE_EVIDENCE.md), [technical manual](TECHNICAL_MANUAL.md), [user manual](USER_MANUAL.md), [data model](DATA_MODEL.md), and [demo/acceptance protocol](DEMO_AND_ACCEPTANCE.md). Documentation prepared from exact checkpoint; independent acceptance, public production hardening, institutional guide/rubric and final thesis remain open. No code, schema, dependency or runtime changes in this documentation increment.

@@ -1,6 +1,6 @@
 # Nexus — Local setup and reproducible verification
 
-Phase 5.5.3a. Tooling proposal; clean-checkout validation remains a separate acceptance step.
+Current setup guide, validated on Windows and Linux CI. Historical tooling evidence: REPRODUCIBILITY_VALIDATION.md. For Docker delivery rather than development, see DEPLOYMENT.md.
 
 ## Prerequisites
 
@@ -36,7 +36,7 @@ The existing PostgreSQL fixture uses container `nexus-analytics-test`, database 
 | `pnpm run audit:all` | Production and complete dependency audits |
 | `pnpm run verify` | Build, component regression, lint and audits; fail on first nonzero exit |
 
-The test commands expect built packages. Check reported counts and skipped tests, not just exit status. The 16 standalone integration/diagnostic cases (including two external HTTPS checks), database integrity comparisons, real fault injection and browser E2E are separate verification gates. Never run Redis outage tests against normal infrastructure.
+The test commands expect built packages. Check reported counts and skipped tests, not just exit status. The 21 standalone integration/diagnostic cases (19 controlled, two external HTTPS checks), database integrity comparisons, real fault injection and browser E2E are separate verification gates. Never run Redis outage tests against normal infrastructure.
 
 ## Clean-checkout gate
 
@@ -49,3 +49,8 @@ Git's LF-to-CRLF working-copy warnings on Windows are not lint failures. Avoid b
 ## Browser E2E
 
 See [QA release validation](QA_RELEASE_VALIDATION.md). Use `pnpm run test:e2e` after installing Chromium and building with the localhost API URL. The runner provisions separate disposable infrastructure; it never uses normal data.
+
+
+## 7.5 — Documentation consolidation (2026-12-07 AST)
+
+Implementation/deployment checkpoint `147366c` pushed clean and received as intact Git archive. GitHub Actions #8 (`fbf3dcb`) passed in 2m 9s; #9 (`147366c`) in progress at screenshot, final status pending. Supersedes earlier pending CI statements for `fbf3dcb`, and earlier pending local deployment/recovery statements. See [consolidated evidence](RELEASE_EVIDENCE.md), [technical manual](TECHNICAL_MANUAL.md), [user manual](USER_MANUAL.md), [data model](DATA_MODEL.md), and [demo/acceptance protocol](DEMO_AND_ACCEPTANCE.md). Documentation prepared from exact checkpoint; independent acceptance, public production hardening, institutional guide/rubric and final thesis remain open. No code, schema, dependency or runtime changes in this documentation increment.
