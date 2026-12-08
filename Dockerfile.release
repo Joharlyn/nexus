@@ -1,0 +1,12 @@
+FROM node:24.21.0-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl && rm -rf /var/lib/apt/lists/* \
+    && npm install --global pnpm@12.8.1
+WORKDIR /app
+RUN chown node:node /app
+COPY --chown=node:node . .
+USER node
+ENV NEXT_TELEMETRY_DISABLED=1
+ARG NEXT_PUBLIC_API_URL=https://localhost:3443/backend
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+RUN pnpm install --frozen-lockfile && pnpm run build
+ENV NODE_ENV=production

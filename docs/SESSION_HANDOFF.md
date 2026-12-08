@@ -233,3 +233,13 @@ Validated source `c8f920562f8536429e30e5d63d4ea0c675f85b58`; 967 baseline cases,
 ## 7.2 — Browser E2E acceptance (2026-12-07)
 
 At source baseline `ab267b8`, 957 regular tests passed. Playwright 1.65.2 corrected browser suite passed 3/3 (12.5 s), including directional connection persistence, publication, worker execution and analytics. Eight migrations applied to fresh dedicated E2E database; ordinary infrastructure retained. See QA_RELEASE_VALIDATION.md. 7.3a adds three bounded release smoke scenarios; results pending. No production release claim.
+
+## 7.3 / 7.4a — QA publication and local release (2026-12-07)
+
+QA commit `fbf3dcb` pushed to main. 957 regular, 6 browser, 19 controlled standalone cases passed across runs; external HTTPS diagnostics separate. Local HTTPS Docker deployment succeeded at localhost:3443; build 134.1 s, migration exit 0, web/API/PostgreSQL/Redis healthy, worker/gateway running, smoke passed. Original four containers unaffected. Six deployment files untracked pending recovery rehearsal; do not expose `.env.release` or backups. 7.4b script prepared, result pending. See DEPLOYMENT.md and QA_RELEASE_VALIDATION.md. User acceptance and public production hardening remain unverified.
+
+## 7.4b — verified logical recovery (2026-12-07, 21:44 AST)
+
+Operator evidence: `NEXUS BACKUP RESTORE VERIFIED`, at 2026-12-08T01:44:39.342Z (December 7 local time). Dedicated database `nexus_release`; custom dump 35,414 bytes; SHA-256 `15a15cdfca8153fddd169f432d07e30f9d9841cda6a85d64c6e76d54bc701a8d`. All 11 public tables matched source and restored fingerprints; source unchanged according to before/after comparison. Counts: Api 0, ApiEndpoint 0, Credential 0, User 1, Workflow 1, WorkflowExecution 1, WorkflowExecutionStep 2, WorkflowVersion 1, Workspace 1, WorkspaceMember 1, _prisma_migrations 8 (16 rows total). One completed execution and eight applied migrations verified. Temporary isolated restore container removed; six release services and four previous development/QA containers remained running, migration service exited 0. Backup kept privately outside the repository; no dump or keys published.
+
+Scope: successful PostgreSQL logical backup and isolated restore of a small synthetic dataset, not full disaster recovery. Empty API/endpoint/credential tables do not demonstrate restoration of actual credentials or their decryption. Redis, CA material, roles/grants, encryption keys, live cutover and production RPO/RTO were not restored or measured. Protect the original master key and backup separately. Public production hardening, independent target-user acceptance and remote CI at `fbf3dcb` remain to be verified; do not claim production certification.

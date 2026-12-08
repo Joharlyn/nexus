@@ -1,0 +1,118 @@
+# Local HTTPS release rehearsal only. Use a separate project and env file.
+x-app: &app
+  image: nexus-release-app:local
+  pull_policy: never
+  init: true
+  environment: &app-env
+    NODE_ENV: production
+    DATABASE_URL: postgresql://nexus_release:${NEXUS_RELEASE_DB_PASSWORD:?Run release init}@postgres:5432/nexus_release?schema=public
+    REDIS_HOST: redis
+    REDIS_PORT: '6379'
+    NEXUS_ALLOW_LOCAL_TEST_HTTP: 'false'
+    NEXUS_ALLOW_CREDENTIAL_LOCAL_TEST_HTTP: 'false'
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: nexus_release
+      POSTGRES_DB: nexus_release
+      POSTGRES_PASSWORD: ${NEXUS_RELEASE_DB_PASSWORD:?Run release init}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -U, nexus_release, -d, nexus_release]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    command: [redis-server, --appendonly, 'yes']
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+  migrate:
+    <<: *app
+    build:
+      context: .
+      dockerfile: Dockerfile.release
+      args:
+        NEXT_PUBLIC_API_URL: https://localhost:3443/backend
+    working_dir: /app/apps/api
+    command: [pnpm, exec, prisma, migrate, deploy, --config, prisma7.config.ts]
+    depends_on:
+      postgres:
+        condition: service_healthy
+  gateway:
+    image: caddy:2-alpine
+    ports:
+      - '127.0.0.1:3443:3443'
+    volumes:
+      - ./deploy/Caddyfile.release:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+  api:
+    <<: *app
+    # Keep Nest's existing 127.0.0.1 bind. Only Caddy shares this namespace.
+    network_mode: service:gateway
+    working_dir: /app/apps/api
+    command: [node, dist/main.js]
+    environment:
+      <<: *app-env
+      PORT: '3001'
+      NEXUS_WEB_ORIGIN: https://localhost:3443
+      JWT_SECRET: ${NEXUS_RELEASE_JWT_SECRET:?Run release init}
+      NEXUS_CREDENTIAL_MASTER_KEY: ${NEXUS_RELEASE_MASTER_KEY:?Run release init}
+    depends_on:
+      gateway:
+        condition: service_started
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3001/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped
+  worker:
+    <<: *app
+    working_dir: /app/apps/worker
+    command: [node, dist/index.js]
+    environment:
+      <<: *app-env
+      NEXUS_CREDENTIAL_MASTER_KEY: ${NEXUS_RELEASE_MASTER_KEY:?Run release init}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    stop_grace_period: 30s
+    restart: unless-stopped
+  web:
+    image: nexus-release-app:local
+    pull_policy: never
+    init: true
+    working_dir: /app/apps/web
+    command: [node, node_modules/next/dist/bin/next, start, --hostname, '0.0.0.0', --port, '3000']
+    environment:
+      NODE_ENV: production
+      NEXT_TELEMETRY_DISABLED: '1'
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/login').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:
