@@ -19,7 +19,7 @@
 
 `pnpm run verify`: 957/957 casos regulares, seis compilaciones, lint sin errores/advertencias reportadas, ambas auditorías sin vulnerabilidades conocidas. Cobertura API: statements 85.90%, branches 81.51%, functions 87.12%, lines 86.63%. No extrapolar cobertura al monorepo. OpenAPI: 37 operaciones, 24 rutas, 58 schemas (inventario, no conformance exhaustiva). El starter `apps/api/test/app.e2e-spec.ts` no forma parte del conteo ni sustituye Playwright.
 
-Captura GitHub Actions: ocho ejecuciones verdes; `fbf3dcb` (#8) completó en 2m 9s. `147366c` (#9) estaba en curso al capturarse. La configuración CI incluye las cinco nuevas pruebas deterministas; no ejecuta los seis E2E, los 19 standalone completos ni el smoke Docker. La confirmación del último resultado remoto sigue pendiente.
+Captura final GitHub Actions del 7 de diciembre (AST): diez ejecuciones verdes; `fbf3dcb` (#8) y `147366c` (#9) completaron en 2m 9s cada una; `15cfb15` (#10) en 2m 11s. La configuración CI incluye las cinco nuevas pruebas deterministas; no ejecuta los seis E2E, los 19 standalone completos ni el smoke Docker. La documentación se publicó sin cambios funcionales. Se investigaron cuatro alertas GitGuardian (dos falsos positivos de sintaxis y dos credenciales sintéticas exclusivas de pruebas); el operador confirmó que las atendió. No constituye una auditoría exhaustiva del historial.
 
 ## 2. Escenarios de extremo a extremo
 

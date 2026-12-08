@@ -6,7 +6,7 @@ Nexus permite centralizar APIs REST, probar endpoints, diseñar flujos visuales 
 
 ## Estado de entrega
 
-Implementación funcional y visual completada dentro del alcance V1. Checkpoint técnico `147366c` (7 de diciembre de 2026): despliegue Docker HTTPS local y recuperación lógica de PostgreSQL verificados. QA `fbf3dcb` aprobado en CI Linux; en la captura del 7 de diciembre, el CI de `147366c` estaba en curso. 957 casos regulares, 19 integraciones controladas y 6 escenarios Chromium aprobados en distintas ejecuciones (982 casos distintos controlados); 2 diagnósticos externos separados. No constituye certificación de producción ni evaluación independiente de usuarios. Consulte [evidencias QA](docs/QA_RELEASE_VALIDATION.md).
+Implementación funcional y visual completada dentro del alcance V1. Checkpoint técnico `147366c` (7 de diciembre de 2026): despliegue Docker HTTPS local y recuperación lógica de PostgreSQL verificados. QA `fbf3dcb`, despliegue `147366c` y documentación `15cfb15` aprobados en CI Linux; diez ejecuciones consecutivas exitosas según la captura del 7 de diciembre. Versión de entrega académica prevista: `v1.0.0`. Consulte [notas de versión](docs/RELEASE_NOTES.md). 957 casos regulares, 19 integraciones controladas y 6 escenarios Chromium aprobados en distintas ejecuciones (982 casos distintos controlados); 2 diagnósticos externos separados. No constituye certificación de producción ni evaluación independiente de usuarios. Consulte [evidencias QA](docs/QA_RELEASE_VALIDATION.md).
 
 ## Inicio rápido — entrega local
 
