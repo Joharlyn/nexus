@@ -1,5 +1,13 @@
 # Nexus — Session handoff
 
+## Latest checkpoint — QA closure (2026-12-07, 21:28 local)
+
+Phase 6 baseline `ab267b8`; local Phase 7.1–7.3 changes validated, publication pending. Post-fix 957/957 regular and 6/6 Chromium (17.5 s), five new deterministic transport integrations passed, 14 prior controlled cases passed (nine network/resource rerun after fix). 982 controlled distinct cases across runs + two external diagnostics, not 984/984. The strict external mismatch test failed intermittently; later explicit Nexus diagnostic confirmed ERR_TLS_CERT_ALTNAME_INVALID. See QA_RELEASE_VALIDATION.md for full metrics and limitations. Next 7.4 isolated deployment and backup/restore, manuals and independent user acceptance.
+
+## Latest checkpoint — Phase 7.1 (2026-12-07)
+
+Published `ab267b81beeb100bc9ad5b710839fe609998374b`: Phase 6 visually accepted and regular regression 957/957, six builds, 35 API suites, identical coverage, both audits zero known advisories, OpenAPI inventory and clean Git. See QA_RELEASE_VALIDATION.md. Next 7.2 browser E2E using exclusive disposable fixtures; then security/performance, deployment, manuals and academic evidence. Keep previous notes as historical. The 16 independent tests were last verified during Phase 5, not part of this command.
+
 ## Latest checkpoint — Phase 5.5.2 (2026-12-07)
 
 TypeScript consolidation implementation commit `443f45cedd3ca8a9be2c3462a8de41e4b3e64109`; Node Types alignment `ff2c3048b26751e8f6676c7ccbacf1c84af66077`. All six builds and 951 component tests passed; API coverage unchanged, both dependency audits zero known advisories, API/web lint clean. See MAINTAINABILITY_VALIDATION.md. This supersedes older pending publication statements below through 5.5.1. Next: 5.5.3 Monorepo Scripts & Reproducibility; then 5.5.4 OpenAPI, 5.5.5 CI, 5.5.6 full regression, 5.6 technical checkpoint, Phase 6 UI/UX and Phase 7 QA & Release. Keep academic deliverables parallel. The 16 independent cases have not been rerun under the new toolchain. Confirm documentation commit and actual HEAD at next session.
@@ -220,3 +228,8 @@ OpenAPI static inventory passed locally (37 operations, 24 paths, 58 schemas). C
 ## 5.6 — Technical checkpoint (2026-12-07)
 
 Validated source `c8f920562f8536429e30e5d63d4ea0c675f85b58`; 967 baseline cases, six builds, Windows clean checkout and first Linux CI, eight migrations, four historical fingerprints and Dashboard browser smoke passed. See FINAL_TECHNICAL_CHECKPOINT.md. Next: Phase 6 UI/UX, then Phase 7 QA & Release and academic consolidation.
+
+
+## 7.2 — Browser E2E acceptance (2026-12-07)
+
+At source baseline `ab267b8`, 957 regular tests passed. Playwright 1.65.2 corrected browser suite passed 3/3 (12.5 s), including directional connection persistence, publication, worker execution and analytics. Eight migrations applied to fresh dedicated E2E database; ordinary infrastructure retained. See QA_RELEASE_VALIDATION.md. 7.3a adds three bounded release smoke scenarios; results pending. No production release claim.

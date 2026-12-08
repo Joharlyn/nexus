@@ -74,6 +74,8 @@ jobs:
           pnpm run verify 2>&1 | tee "$RUNNER_TEMP/nexus-verify.log"
       - name: Enforce regression floor and no skipped tests
         run: node scripts/check-ci-results.cjs "$RUNNER_TEMP/nexus-verify.log"
+      - name: Deterministic transport lifecycle and TLS
+        run: node --test apps/worker/integration-tests/transport-lifecycle.integration.test.cjs
       - name: Check repository integrity
         run: |
           git diff --check

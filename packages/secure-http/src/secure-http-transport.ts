@@ -3,7 +3,7 @@ import { request as httpRequest, type IncomingMessage, type RequestOptions } fro
 import { request as httpsRequest } from 'node:https';
 import { checkServerIdentity } from 'node:tls';
 import { isIP } from 'node:net';
-import { Readable, Transform, pipeline } from 'node:stream';
+import { Transform, pipeline } from 'node:stream';
 import { createGunzip, createInflate, createBrotliDecompress } from 'node:zlib';
 import { planOutboundDestination, validateResolvedAddresses, OutboundPolicyError,
   type OutboundPolicy, type ResolvedAddress } from './outbound-network-policy';
@@ -88,9 +88,28 @@ function adaptResponse(res: IncomingMessage): Response {
   // cancellation or stream failure. No oversized chunk is forwarded.
   const streams = decoder ? [res, encoded, decoder, decoded] : [res, encoded, decoded];
   pipeline(streams, () => { /* the response consumer observes the stream error */ });
-  const stream = decoded;
-  return new Response(Readable.toWeb(stream, { strategy: { highWaterMark: 16384,
-    size: (chunk: Uint8Array) => chunk.byteLength } }) as unknown as ReadableStream<Uint8Array>, meta);
+  // Pull only on consumer demand. A pending iterator read may settle after
+  // cancellation; never enqueue or error a Web Stream that has been cancelled.
+  const iterator = decoded[Symbol.asyncIterator]();
+  let cancelled = false;
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const next = await iterator.next();
+        if (cancelled) return;
+        if (next.done) controller.close();
+        else controller.enqueue(new Uint8Array(next.value));
+      } catch (error) {
+        if (!cancelled) controller.error(error);
+      }
+    },
+    cancel() {
+      cancelled = true;
+      // The existing pipeline propagates destruction upstream, including the socket.
+      decoded.destroy();
+    },
+  }, { highWaterMark: 0 });
+  return new Response(body, meta);
 }
 
 function requestPinned(url: URL, address: ResolvedAddress, init: RequestInit, signal: AbortSignal): Promise<Response> {

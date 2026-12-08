@@ -29,9 +29,9 @@ The existing PostgreSQL fixture uses container `nexus-analytics-test`, database 
 |---|---|
 | `pnpm run db:generate` | Generate Prisma client only |
 | `pnpm run build` | Generate client and compile six components |
-| `pnpm run test:components` | 422 engine + 9 database + 58 worker + 128 web cases = 617 |
+| `pnpm run test:components` | 422 engine + 9 database + 58 worker + 134 web cases = 623 |
 | `pnpm run test:api` | 35 Jest suites, 334 cases, coverage |
-| `pnpm run test` | Both groups, expected 951 component cases |
+| `pnpm run test` | Both groups, expected 957 regular cases |
 | `pnpm run lint` | API and Web lint |
 | `pnpm run audit:all` | Production and complete dependency audits |
 | `pnpm run verify` | Build, component regression, lint and audits; fail on first nonzero exit |
@@ -45,3 +45,7 @@ Use a separate Git worktree or fresh clone of the published tooling checkpoint. 
 ## Line endings
 
 Git's LF-to-CRLF working-copy warnings on Windows are not lint failures. Avoid bulk normalization during this increment; establish an explicit `.gitattributes` policy only after reviewing its effect on tracked files. Do not change the Prisma migration lock or previously applied migration files.
+
+## Browser E2E
+
+See [QA release validation](QA_RELEASE_VALIDATION.md). Use `pnpm run test:e2e` after installing Chromium and building with the localhost API URL. The runner provisions separate disposable infrastructure; it never uses normal data.

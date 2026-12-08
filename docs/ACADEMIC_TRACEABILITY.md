@@ -97,3 +97,12 @@ Published tooling `ef4aca6`; a clean Windows worktree passed frozen installation
 ## Final technical validation evidence — 2026-12-07
 
 See FINAL_TECHNICAL_CHECKPOINT.md for 967 distinct local baseline cases, coverage, reliability, data integrity, portability, API inventory and Dashboard evidence. These are technical results, not target-user acceptance, formal performance evaluation or production release. Retain those limitations in the thesis.
+
+
+## Phase 6 and browser E2E evidence — 2026-12-07
+
+Phase 6 published at `ab267b8`; 957 regular tests and six builds passed, with unchanged API coverage. Corrected Chromium browser suite passed all three scenarios (12.5 s) on isolated infrastructure, including visual workflow save/reload/publish, asynchronous execution and analytics. This supports functional integration evidence for Chapter IV, not independent target-user acceptance. Initial 1/3 run and test-only corrections documented in QA_RELEASE_VALIDATION.md. Performance and accessibility smoke, release deployment and academic user evaluation still require observed evidence.
+
+## Final QA evidence — 2026-12-07
+
+Post-correction regular regression 957/957, six Chromium scenarios 6/6, 19 controlled independent cases across runs; 982 controlled distinct cases and two separately classified public diagnostics. API coverage unchanged. Two local 90-request analytics benchmarks with P95 below 100 ms at concurrency 1/5/10 in an empty synthetic workspace; no production capacity claim. Security and limited responsive/keyboard/reduced-motion smoke passed. Record the initial E2E failures, transport correction and external diagnostic limits transparently. See QA_RELEASE_VALIDATION.md. Deployment, backup/restore and independent user acceptance remain open.

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const filename = process.argv[2];
 assert(filename, 'Expected path to verify log');
 const log = fs.readFileSync(filename, 'utf8').replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '').replace(/\r/g, '');
-const groups = [['packages/execution-engine',422], ['packages/database',9], ['apps/worker',58], ['apps/web',128]];
+const groups = [['packages/execution-engine',422], ['packages/database',9], ['apps/worker',58], ['apps/web',134]];
 let total = 0;
 for (let i=0;i<groups.length;i++) {
   const [name, floor] = groups[i];
